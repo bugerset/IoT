@@ -36,7 +36,6 @@ models/            (라이브러리) 내장 모델 (resnet18, mobilenetv2, wrn28
 utils/             (라이브러리) 시드, 장치, 모델 불러오기(load_model), 평가 함수, train/main.py 옵션(parser), ONNX 추론 래퍼(ort_model)
 requirements.txt   패키지 목록
 how.md, results.md 접근법 메모 / 실험 기록 표
-context.md         수업 일정과 과제 설명 메모
 
 (datasets/ 는 내려받은 CIFAR-100, checkpoints/ 는 학습 후 생기며 둘 다 git 에서 제외된다)
 ```
