@@ -1,4 +1,4 @@
-# PyTorch 모델을 ONNX 로 변환하는 실행 파일.  python export_onnx.py [옵션]
+# PyTorch 모델을 ONNX 로 변환하는 실행 파일.  python -m deploy.export_onnx [옵션]
 #
 # ONNX 는 TensorRT / ONNX Runtime 이 읽는 "모델 교환 형식"이다. Jetson 배포의 첫 단계.
 # 변환한 뒤, 같은 입력에서 PyTorch 와 ONNX 의 결과가 같은지 바로 확인한다.
@@ -6,7 +6,7 @@
 #  일치율 숫자만 출력한다)
 #
 # 예
-#   python export_onnx.py --model my_model.py:build --normalize --ckpt checkpoints/my/last.pt --out model.onnx
+#   python -m deploy.export_onnx --model my_model.py:build --normalize --ckpt checkpoints/my/last.pt --out model.onnx
 import argparse
 
 import numpy as np

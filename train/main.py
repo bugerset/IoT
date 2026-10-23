@@ -1,12 +1,12 @@
-# 학습 실행 파일.  python main.py [옵션]
+# 학습 실행 파일.  python -m train.main [옵션]
 #
 # 하는 일: CIFAR-100 으로 모델을 학습하고, epoch 마다 clean test 정확도를 출력하며 체크포인트를 저장한다.
 #
 # 자주 쓰는 예
-#   기본 학습 (ResNet-18)      : python main.py
-#   팀원 모델로 학습           : python main.py --model my_model.py:build --normalize --name my
-#   강건성 augmentation        : python main.py --augmix --noise-aug 0.5
-#   지식 증류 (KD)             : python main.py --model student.py:build --teacher teacher.py:build \
+#   기본 학습 (ResNet-18)      : python -m train.main
+#   팀원 모델로 학습           : python -m train.main --model my_model.py:build --normalize --name my
+#   강건성 augmentation        : python -m train.main --augmix --noise-aug 0.5
+#   지식 증류 (KD)             : python -m train.main --model student.py:build --teacher teacher.py:build \
 #                                  --teacher-ckpt checkpoints/teacher/last.pt
 import os
 

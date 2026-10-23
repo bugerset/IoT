@@ -1,16 +1,16 @@
-# 평가 실행 파일.  python eval.py [옵션]
+# 평가 실행 파일.  python -m evaluate.eval [옵션]
 #
 # 하는 일: 모델(또는 ONNX 파일)의 clean 정확도와 변형(corruption) 정확도를 출력한다.
 #
 # 변형 정확도를 보는 방법 (둘 중 하나)
-#   진짜 CIFAR-100-C : python eval.py --download-c   (처음 한 번, 2.9GB)
+#   진짜 CIFAR-100-C : python -m evaluate.eval --download-c   (처음 한 번, 2.9GB)
 #                      이후엔 ./datasets/CIFAR-100-C 가 있으면 자동으로 쓴다 (다른 곳에 뒀으면 --c-root 로 지정)
-#   빠른 확인용       : python eval.py --synthetic    (우리가 만든 변형, 점수가 낙관적으로 나옴)
+#   빠른 확인용       : python -m evaluate.eval --synthetic    (우리가 만든 변형, 점수가 낙관적으로 나옴)
 #                      --synthetic 을 같이 주면 CIFAR-100-C 가 있어도 synthetic 이 우선한다
 #
 # 예
-#   python eval.py --model my_model.py:build --normalize --ckpt checkpoints/my/last.pt --synthetic
-#   python eval.py --onnx model_int8.onnx --synthetic       # 양자화한 ONNX 평가
+#   python -m evaluate.eval --model my_model.py:build --normalize --ckpt checkpoints/my/last.pt --synthetic
+#   python -m evaluate.eval --onnx model_int8.onnx --synthetic       # 양자화한 ONNX 평가
 import argparse
 import os
 

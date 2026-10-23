@@ -2,13 +2,10 @@
 # 같은 시드로 돌리면 같은 결과가 나와야 팀원끼리 숫자를 비교할 수 있다.
 import os
 import random
-
 import numpy as np
 import torch
 
-
 def set_seed(seed = 845, deterministic: bool = True):
-    # 파이썬 / numpy / torch 가 각자 따로 난수를 쓰기 때문에 전부 고정해야 한다
     os.environ["PYTHONHASHSEED"] = str(seed)
     random.seed(seed)
     np.random.seed(seed)

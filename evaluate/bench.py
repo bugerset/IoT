@@ -1,4 +1,4 @@
-# 추론 속도 측정 실행 파일.  python bench.py [옵션]
+# 추론 속도 측정 실행 파일.  python -m evaluate.bench [옵션]
 #
 # 측정 방법 (Jetson 에서도 같은 방식으로 재야 숫자를 비교할 수 있다)
 #   1) warm-up 을 먼저 돌린다: 처음 몇 번은 초기화 때문에 느려서 측정에서 뺀다
@@ -7,8 +7,8 @@
 #   3) throughput(img/s) = 배치 크기 / 평균 시간
 #
 # 예
-#   python bench.py --model my_model.py:build --normalize --weights checkpoints/my/last.pt
-#   python bench.py --weights model_int8.onnx --batch-size 64
+#   python -m evaluate.bench --model my_model.py:build --normalize --weights checkpoints/my/last.pt
+#   python -m evaluate.bench --weights model_int8.onnx --batch-size 64
 import argparse
 import os
 import time

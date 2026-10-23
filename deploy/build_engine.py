@@ -1,4 +1,4 @@
-# TensorRT 엔진 빌드 실행 파일.  python build_engine.py --onnx model.onnx [옵션]
+# TensorRT 엔진 빌드 실행 파일.  python -m deploy.build_engine --onnx model.onnx [옵션]
 #
 # TensorRT 엔진이란: ONNX 모델을 Jetson GPU 에 맞게 최적화해서 만든 "실행 파일 같은 것".
 # 엔진은 만든 기기 + TensorRT 버전에 묶여 있어서, 반드시 "대회에 쓸 그 Jetson 에서" 빌드해야 한다.
@@ -10,9 +10,9 @@
 #       Jetson 에서 처음 돌릴 때는 출력되는 명령을 먼저 눈으로 확인하자.
 #
 # 예
-#   python build_engine.py --onnx model.onnx --precision fp16
-#   python build_engine.py --onnx model_int8.onnx --precision int8 --engine model_int8.engine
-#   python build_engine.py --onnx model.onnx --dry-run          # 명령만 출력
+#   python -m deploy.build_engine --onnx model.onnx --precision fp16
+#   python -m deploy.build_engine --onnx model_int8.onnx --precision int8 --engine model_int8.engine
+#   python -m deploy.build_engine --onnx model.onnx --dry-run          # 명령만 출력
 import argparse
 import subprocess
 

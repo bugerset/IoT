@@ -2,10 +2,10 @@
 # 과제의 비공개 데이터셋이 "원본 + Noise / Blur / 밝기 변화" 라서 그 3종류를 흉내 낸다.
 #
 # 쓰이는 곳
-#   - 학습 augmentation  : random_corrupt()  (main.py / prune.py 의 --noise-aug, train/train.py 에서 호출)
+#   - 학습 augmentation  : random_corrupt()  (train/main.py / train/prune.py 의 --noise-aug, train/train.py 에서 호출)
 #   - 가짜 비공개 셋 생성 : data/make_fake_private.py
-#   - 빠른 강건성 확인   : utils/eval.py 의 evaluate_synthetic()  (eval.py --synthetic, quantize.py 의 corrupted 열)
-#   - 양자화 보정 이미지 : quantize.py 의 random_corrupt()  (calibration 이미지 일부를 변형해서 섞음)
+#   - 빠른 강건성 확인   : utils/eval.py 의 evaluate_synthetic()  (evaluate/eval.py --synthetic, deploy/quantize.py 의 corrupted 열)
+#   - 양자화 보정 이미지 : deploy/quantize.py 의 random_corrupt()  (calibration 이미지 일부를 변형해서 섞음)
 #
 # 입력은 모두 [0, 1] 범위 텐서 (B, 3, H, W), 강도(severity)는 1(약함) ~ 5(강함).
 # 주의: 강도 수치 일부(가우시안/샷/임펄스 노이즈, 밝기, 대비)는 CIFAR-100-C 와 같은 값을 쓰지만,
