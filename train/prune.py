@@ -1,4 +1,4 @@
-# Pruning(가지치기) 실행 파일.  python prune.py [옵션]
+# Pruning(가지치기) 실행 파일.  python -m train.prune [옵션]
 #
 # Pruning 이란: 모델에서 중요하지 않은 부분을 잘라내서 작고 빠르게 만드는 것.
 #
@@ -11,7 +11,7 @@
 # 어떤 모델이든 쓸 수 있다 (--model 파일경로.py:함수이름).
 #
 # 예
-#   python prune.py --model my_model.py:build --normalize --ckpt checkpoints/my/last.pt \
+#   python -m train.prune --model my_model.py:build --normalize --ckpt checkpoints/my/last.pt \
 #       --method structured --ratio 0.3 --epoch 20 --kd --out checkpoints/pruned.pt
 import argparse
 import copy

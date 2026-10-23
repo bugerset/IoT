@@ -1,4 +1,4 @@
-# INT8 양자화 실행 파일.  python quantize.py --onnx model.onnx [옵션]
+# INT8 양자화 실행 파일.  python -m deploy.quantize --onnx model.onnx [옵션]
 #
 # 양자화란: 모델의 숫자를 32비트 실수(fp32)에서 8비트 정수(int8)로 바꿔서
 #           모델을 작게(약 1/4) 하고 빠르게 만드는 것. 정확도는 조금 떨어질 수 있다.
@@ -13,8 +13,8 @@
 # 출력 형식은 QDQ(QuantizeLinear / DequantizeLinear 노드 삽입) 가 기본이고, TensorRT 가 읽는 형식이다.
 #
 # 예
-#   python quantize.py --onnx model.onnx --out model_int8.onnx
-#   python quantize.py --onnx model.onnx --calib-corrupt-ratio 0     # clean 으로만 calibration (비교용)
+#   python -m deploy.quantize --onnx model.onnx --out model_int8.onnx
+#   python -m deploy.quantize --onnx model.onnx --calib-corrupt-ratio 0     # clean 으로만 calibration (비교용)
 import argparse
 import os
 import tempfile

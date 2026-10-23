@@ -1,10 +1,10 @@
 # 이미지 폴더 전체를 추론해서 CSV 로 저장하는 실행 파일. (최종 시연에서 쓸 "한 줄 실행" 스크립트)
-#   python predict.py --data /path/to/images --weights model.onnx --out pred.csv
+#   python -m evaluate.predict --data /path/to/images --weights model.onnx --out pred.csv
 #
 # 시연에서는 데이터 공개 시점부터 시간을 재므로, 당일에 코드를 고치지 않고 이 한 줄로 끝나야 한다.
 # 처리 중에 장수 / 경과 시간 / img/s 를 출력하고, 마지막에 Total(추론 루프 시간)을 출력한다.
 # 주의: Total 에는 파이썬 시작 / import / 모델 로드 / CSV 저장 시간이 빠져 있다.
-#       시연 전체 시간은 `time python predict.py ...` 로 따로 재 보자.
+#       시연 전체 시간은 `time python -m evaluate.predict ...` 로 따로 재 보자.
 #
 # 입력 규칙: 폴더 안의 png / jpg / jpeg / bmp 파일(대소문자 무관)을 파일 이름순으로 처리한다 (하위 폴더는 보지 않는다).
 #            32x32 가 아니면 32x32 로 크기를 맞춘다 (bilinear 보간. 작으면 키우고 크면 줄인다).

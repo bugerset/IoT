@@ -1,5 +1,5 @@
-# main.py(학습) 에서 쓰는 명령줄 옵션 모음.
-# 모든 옵션에 기본값이 있어서 `python main.py` 만 쳐도 ResNet-18 기본 학습이 돈다.
+# train/main.py(학습) 에서 쓰는 명령줄 옵션 모음.
+# 모든 옵션에 기본값이 있어서 `python -m train.main` 만 쳐도 ResNet-18 기본 학습이 돈다.
 import argparse
 
 

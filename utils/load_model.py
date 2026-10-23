@@ -75,11 +75,11 @@ def _build_external_model(spec, num_classes):
 def _load_state(model, ckpt):
     state = torch.load(ckpt, map_location = "cpu")
 
-    # prune.py 의 구조적 pruning 결과: 채널 수가 바뀐 모델이라 구조부터 맞춰야 한다
+    # train/prune.py 의 구조적 pruning 결과: 채널 수가 바뀐 모델이라 구조부터 맞춰야 한다
     if "full_state_dict" in state:
         import torch_pruning as tp
 
-        # --model 이 prune.py 때와 다르면 tp.load_state_dict 는 에러 없이 모델 구조를 이상하게 바꿔 버리고,
+        # --model 이 train/prune.py 때와 다르면 tp.load_state_dict 는 에러 없이 모델 구조를 이상하게 바꿔 버리고,
         # 나중에 처음 forward 할 때 엉뚱한 에러(예: no attribute 'layer1')가 난다.
         # 그래서 로드 직후에 더미 입력을 한 번 흘려서, 맞지 않으면 원인을 알려 주는 에러로 바꾼다.
         was_training = model.training
@@ -93,7 +93,7 @@ def _load_state(model, ckpt):
                 model(torch.zeros(1, 3, 32, 32))
         except (AttributeError, KeyError, RuntimeError) as error:
             raise ValueError("pruning 체크포인트가 --model 과 맞지 않는다. "
-                "prune.py 를 돌릴 때 쓴 --model 을 그대로 써야 한다.") from error
+                "train/prune.py 를 돌릴 때 쓴 --model 을 그대로 써야 한다.") from error
         finally:
             model.train(was_training)
 

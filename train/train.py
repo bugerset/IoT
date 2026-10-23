@@ -1,5 +1,5 @@
 # 학습 한 epoch 을 돌리는 함수와 손실 함수들.
-# main.py (처음부터 학습) 와 prune.py (pruning 후 fine-tune) 가 같이 쓴다.
+# train/main.py (처음부터 학습) 와 train/prune.py (pruning 후 fine-tune) 가 같이 쓴다.
 import torch
 import torch.nn.functional as F
 from tqdm import tqdm
