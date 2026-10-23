@@ -58,10 +58,11 @@ def _build_external_model(spec, num_classes):
         # 캐시에서 가져와서, 에러 없이 엉뚱한 구조가 만들어진다.
         sys.path.remove(folder)
 
-        # 단, 모델 파일이 이 프로젝트의 최상위 폴더에 있으면 utils / models 같은 "프로젝트 모듈"도
-        # 같은 폴더 아래에 있어서 함께 지워진다. 그러면 같은 모듈이 두 번 만들어져서 문제가 생기므로
-        # 이 경우에는 정리하지 않는다. (외부 모델은 별도 폴더에 두는 것을 권장)
-        if folder != PROJECT_ROOT:
+        # 단, 모델 파일이 프로젝트 최상위 폴더이거나 그 상위 폴더에 있으면 utils / models 같은
+        # "프로젝트 모듈"도 그 폴더 아래에 있어서 함께 지워진다. 그러면 같은 모듈이 두 번 만들어져서
+        # 문제가 생기므로 이 경우에는 정리하지 않는다.
+        # (외부 모델은 프로젝트와 겹치지 않는 별도 폴더에 두는 것을 권장)
+        if folder != PROJECT_ROOT and not PROJECT_ROOT.startswith(folder + os.sep):
             for name in set(sys.modules) - modules_before:
                 file = getattr(sys.modules[name], "__file__", None)
 

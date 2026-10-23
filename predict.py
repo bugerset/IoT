@@ -6,7 +6,7 @@
 # 주의: Total 에는 파이썬 시작 / import / 모델 로드 / CSV 저장 시간이 빠져 있다.
 #       시연 전체 시간은 `time python predict.py ...` 로 따로 재 보자.
 #
-# 입력 규칙: 폴더 안의 png / jpg 파일을 파일 이름순으로 처리한다 (하위 폴더는 보지 않는다).
+# 입력 규칙: 폴더 안의 png / jpg / jpeg / bmp 파일(대소문자 무관)을 파일 이름순으로 처리한다 (하위 폴더는 보지 않는다).
 #            32x32 가 아니면 32x32 로 크기를 맞춘다 (bilinear 보간. 작으면 키우고 크면 줄인다).
 # 출력 규칙: pred.csv  (filename, pred)  pred 는 0~99 클래스 번호.
 import argparse
@@ -74,6 +74,10 @@ def main():
         help = "좌우 반전한 이미지의 예측을 평균내서 정확도를 높인다 (시간은 2배)")
 
     args = parser.parse_args()
+
+    # 폴더 자체가 없을 때도 긴 에러 대신 한 줄로 알려 준다
+    if not os.path.isdir(args.data):
+        raise SystemExit(f"Folder not found: {args.data}")
 
     dataset = ImageFolder(args.data)
 

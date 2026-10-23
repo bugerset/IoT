@@ -78,7 +78,9 @@ def build_calibration(data_root, n, corrupt_ratio):
 
 # 모델 하나(fp32 또는 int8)의 파일 크기 / clean 정확도 / 자체 변형(synthetic) 정확도를 한 줄로 출력한다.
 # 출력의 corrupted 는 우리가 직접 만든 변형(noise / blur / brightness 등) 전체 평균이며 CIFAR-100-C 점수가 아니다.
-# (학습 때 쓴 변형과 같은 함수라서 낙관적인 값이다. fp32 와 int8 을 "서로 비교"하는 용도로 본다)
+# (--noise-aug 로 학습했다면 학습 때 쓴 변형과 같은 함수라서 낙관적인 값이다.
+#  또 int8 은 calibration 에도 같은 변형 함수를 썼다 (--calib-corrupt-ratio, 기본 0.5).
+#  그래서 fp32 와 비교하면 int8 쪽에 약간 유리하다. 공정하게 보려면 --calib-corrupt-ratio 0 으로도 돌려 본다)
 def report(name, path, test_ds, eval_n, batch_size):
     model = OrtModel(path)
     subset = Subset(test_ds, range(eval_n))

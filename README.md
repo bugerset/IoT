@@ -25,7 +25,12 @@ predict.py         이미지 폴더 -> pred.csv  (시연용 한 줄 실행)
 data/              데이터셋, 변형(corruption), AugMix, 가짜 비공개 셋 생성
 models/            내장 모델 (resnet18, mobilenetv2, wrn28_10)
 train/             한 epoch 학습 함수와 손실 (JSD, KD)
-utils/             시드, 장치, 모델 불러오기, 평가 함수
+utils/             시드, 장치, 모델 불러오기(load_model), 평가 함수, main.py 옵션(parser), ONNX 추론 래퍼(ort_model)
+requirements.txt   패키지 목록
+how.md, results.md 접근법 메모 / 실험 기록 표
+context.md         수업 일정과 과제 설명 메모
+
+(datasets/ 는 내려받은 CIFAR-100, checkpoints/ 는 학습 후 생기며 둘 다 git 에서 제외된다)
 ```
 
 ## 모델 계약 (내 모델을 도구에 연결하는 법)
@@ -106,7 +111,7 @@ pruning한 체크포인트는 이후 단계에서도 **같은 `--model`, `--norm
 
 ## 주의할 점
 
-- **자체 변형은 CIFAR-100-C와 구현이 다르다.** 강도 수치 일부는 같은 값을 쓰지만 torch로 새로 만들었다. 그래도 `--synthetic` 점수는 학습 augmentation과 같은 함수를 쓰면 낙관적이다. 강건성은 실제 CIFAR-100-C(`eval.py --download-c`, 2.9GB)로 본다. `quantize.py`가 출력하는 `corrupted` 열도 자체 변형 평균이라, fp32와 int8을 **서로 비교**하는 용도로만 본다.
+- **자체 변형은 CIFAR-100-C와 구현이 다르다.** 강도 수치 일부는 같은 값을 쓰지만 torch로 새로 만들었다. 그래도 `--synthetic` 점수는 학습 augmentation과 같은 함수를 쓰면 낙관적이다. 강건성은 실제 CIFAR-100-C(`eval.py --download-c`, 2.9GB)로 본다. `quantize.py`가 출력하는 `corrupted` 열도 자체 변형 평균이라, fp32와 int8을 **서로 비교**하는 용도로만 본다. 다만 int8은 calibration에도 같은 변형을 쓰므로(기본 비율 0.5) int8에 약간 유리하다. 공정한 비교는 `--calib-corrupt-ratio 0`으로도 돌려 본다.
 - **TensorRT 엔진은 대회용 Jetson에서 빌드한다.** `build_engine.py`는 이 저장소의 개발 환경(맥)에서 `--dry-run`으로 명령 문자열만 확인했다. Jetson에서 실제로 돌려 본 것은 아니다.
   - INT8은 `quantize.py`가 만든 QDQ ONNX를 `trtexec --int8`로 읽는 방식이다. TensorRT는 zero-point가 0인 대칭 양자화만 받으므로 QDQ에서는 활성값·가중치를 대칭으로 양자화한다(생성된 모델의 zero-point가 전부 0임을 확인했다). 이 경로가 Jetson에서 실제로 되는지는 확인이 필요하다.
   - `--memPoolSize`는 TensorRT 8.4 이상의 `trtexec`에만 있다. 더 오래된 JetPack이면 `--workspace=<MiB>`를 써야 한다.
