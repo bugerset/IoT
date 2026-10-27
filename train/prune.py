@@ -116,6 +116,8 @@ def main():
     parser.add_argument("--label-smoothing", type = float, default = 0.0)
     parser.add_argument("--augmix", action = "store_true", default = False)
     parser.add_argument("--augmix-lambda", type = float, default = 12.0)
+    parser.add_argument("--augmix-all", action = "store_true", default = False)
+    parser.add_argument("--augmix-severity", type = float, default = 3.0)
     parser.add_argument("--noise-aug", type = float, default = 0.0)
     parser.add_argument("--kd", action = "store_true", default = False,
         help = "pruning 전의 원본 모델을 teacher 로 써서 fine-tune (정확도 회복에 도움)")
@@ -128,7 +130,10 @@ def main():
     device = device_setting()
     print(f"Device => {device}")
 
-    train_ds, test_ds = cifar100.get_cifar100(root = args.data_root, augmix = args.augmix)
+    train_ds, test_ds = cifar100.get_cifar100(root = args.data_root,
+        augmix = args.augmix,
+        augmix_all = args.augmix_all,
+        augmix_severity = args.augmix_severity)
     test_loader = DataLoader(test_ds, batch_size = 500, shuffle = False, num_workers = args.num_workers)
 
     ### < 1. 원본 모델 평가 > ###

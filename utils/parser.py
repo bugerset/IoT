@@ -35,6 +35,11 @@ def parse_args():
     parser.add_argument("--augmix", action = "store_true", default = False, help = "AugMix + JSD 일관성 손실 사용")
     parser.add_argument("--no-augmix", action = "store_false", dest = "augmix", help = "AugMix 끄기 (기본값)")
     parser.add_argument("--augmix-lambda", type = float, default = 12.0, help = "JSD 손실 가중치")
+    parser.add_argument("--augmix-all", action = "store_true", default = False,
+        help = "AugMix 연산에 대비 / 밝기 / 색 / 선명도 4종을 더함 (기본은 이 4종을 뺀 9종)")
+    parser.add_argument("--no-augmix-all", action = "store_false", dest = "augmix_all", help = "4종 빼기 (기본값)")
+    parser.add_argument("--augmix-severity", type = float, default = 3.0,
+        help = "AugMix 연산 강도 상한 (작으면 약하게, 크면 세게)")
     parser.add_argument("--noise-aug", type = float, default = 0.0,
         help = "각 이미지에 노이즈/블러/밝기 변형을 적용할 확률 (0 이면 사용 안 함)")
 

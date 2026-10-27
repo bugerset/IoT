@@ -66,7 +66,20 @@ python -m deploy.build_engine --onnx model_int8.onnx --precision int8 --engine m
 - 돌린 뒤 바로 `results.md` 에 한 줄 적는다. 실행한 **명령**도 같이 적는다.
 - 강건성 점수는 `--synthetic` 말고 **진짜 CIFAR-100-C** 로 잰다.
 
-## 6. 시연 리허설
+## 6. 학습 점수는 나오는데 평가(CIFAR-100-C)가 약할 때
+
+변형(augmentation)의 **세기**가 안 맞는 경우가 많다. 아래 값을 **하나씩** 바꿔서 다시 학습하고, 점수를 비교하면 방향이 나온다.
+
+| 상황 | 해볼 것 |
+|---|---|
+| 학습 정확도는 높은데 C(변형) 점수만 낮다 → 변형이 **약하거나 종류가 부족** | `--augmix-severity` 를 3 → 5 로 올린다 / `--noise-aug` 를 0.5 → 0.7 / `--augmix-all` 로 대비·밝기·색·선명도를 더한다 |
+| 학습 정확도 자체가 떨어지고 clean 점수도 낮다 → 변형이 **너무 세다** | `--augmix-severity` 를 3 → 2 로 내린다 / `--noise-aug` 를 0.5 → 0.3 / `--augmix-lambda` 를 12 → 6 으로 내린다 |
+
+- 올려서 C 점수가 오르면 계속 올려 보고, clean 이 너무 떨어지면(기준: 2~3%p 이상) 그 직전 값을 쓴다.
+- `--augmix-all` 을 쓰면 CIFAR-100-C 의 밝기·대비 점수가 "처음 보는 변형"에 대한 점수가 아니게 된다. 비공개 셋은 밝기 변형이 들어오니 점수를 우선하되, 켠 것과 끈 것을 둘 다 돌려서 `results.md` 에 비교해 둔다.
+- 노이즈·블러·밝기 변형(`--noise-aug`)의 강도(1~5)는 옵션이 없고 코드가 랜덤으로 뽑는다. 확률(`--noise-aug`)만 바꿀 수 있다.
+
+## 7. 시연 리허설
 
 ```bash
 python -m data.make_fake_private --out ./fake_private --n 1000

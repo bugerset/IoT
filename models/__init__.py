@@ -4,7 +4,6 @@ from models.mobilenetv2 import MobileNetV2
 from models.resnet import ResNet18
 from models.wideresnet import WideResNet
 
-
 def build_model(name, num_classes = 100):
     if name == "resnet18":
         model = ResNet18(num_classes = num_classes)

@@ -1,9 +1,5 @@
 # CIFAR-100(32x32)용 MobileNetV2: 연산량이 적은 가벼운 모델 (2.4M 파라미터).
 # Jetson 에 올릴 student 후보다.
-#
-# 핵심 아이디어: "depthwise separable convolution"
-#   일반 3x3 conv 를 (채널별로 따로 거는 3x3 depthwise) + (채널을 섞는 1x1 pointwise) 로 쪼개서
-#   곱셈 횟수를 크게 줄인다.
 import torch.nn as nn
 import torch.nn.functional as F
 
