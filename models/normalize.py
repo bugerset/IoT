@@ -11,7 +11,6 @@ import torch.nn as nn
 MEAN = (0.5071, 0.4865, 0.4409)
 STD = (0.2673, 0.2564, 0.2762)
 
-
 class Normalize(nn.Module):
     def __init__(self):
         super(Normalize, self).__init__()

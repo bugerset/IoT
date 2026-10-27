@@ -152,7 +152,6 @@ def brightness(x, severity):
     # 밝기를 바꾼 뒤에도 픽셀 값이 [0, 1] 안에 있도록 잘라낸다
     return torch.clamp(x + sign * delta, 0, 1)
 
-
 # 대비를 줄인다: 각 이미지의 평균 밝기 쪽으로 픽셀을 끌어당긴다
 def contrast(x, severity):
     factors = [0.75, 0.5, 0.4, 0.3, 0.15]
@@ -162,7 +161,6 @@ def contrast(x, severity):
 
     # factor < 1 이면 평균에서 멀어진 만큼 줄어든다. 결과는 [0, 1] 안으로 잘라낸다
     return torch.clamp((x - mean) * factor + mean, 0, 1)
-
 
 # 이름 -> 함수. 다른 파일에서 이 표를 보고 변형을 고른다.
 CORRUPTIONS = {
@@ -176,27 +174,28 @@ CORRUPTIONS = {
     "contrast": contrast,
 }
 
-
 # 학습용: 배치 안의 각 이미지를 확률 p 로 골라 "랜덤 종류 + 랜덤 강도"로 변형한다.
-# 나머지 이미지는 원본 그대로 둔다.
-# (강도는 변형 종류별로 한 번씩 뽑아서, 같은 종류로 뽑힌 이미지들이 같은 강도를 받는다)
 def random_corrupt(x, p):
     names = list(CORRUPTIONS.keys())
     batch_size = x.shape[0]
 
-    # 이미지마다: 변형할지 말지, 변형한다면 어떤 종류로 할지
+    ## 이미지마다 변형할지 말지, 변형한다면 어떤 종류로 할지
+    # batch_size중애 p%를 변형
     is_selected = torch.rand(batch_size, device = x.device) < p
+    # 그 중에 어떤 변형을 가할까~
     type_index = torch.randint(len(names), (batch_size,), device = x.device)
 
     out = x.clone()
 
+    # 변형 적용 루프
     for k, name in enumerate(names):
-        # k 번째 변형으로 뽑힌 이미지들의 번호
+        # CORRUPTIONS에 있는 k번 변형인데~ p%로 선택된 이미지면 
         chosen = torch.nonzero(is_selected & (type_index == k)).squeeze(1)
 
         if chosen.numel() == 0:
             continue
 
+        # 강도를 선택해서 적용한다.
         severity = random.randint(1, 5)
         out[chosen] = CORRUPTIONS[name](x[chosen], severity)
 

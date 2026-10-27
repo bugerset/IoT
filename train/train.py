@@ -28,8 +28,6 @@ def jsd_loss(logits_o, logits_1, logits_2):
 
 
 # 지식 증류(KD) 손실: student 의 예측 분포가 teacher 의 예측 분포를 따라가게 만든다.
-# temp(온도)로 나누면 분포가 부드러워져서, 정답이 아닌 클래스들 사이의 관계("고양이는 개와 비슷하다")
-# 까지 student 가 배울 수 있다.
 def kd_loss(student_logits, teacher_logits, temp):
     student_log_prob = F.log_softmax(student_logits / temp, dim = 1)
     teacher_prob = F.softmax(teacher_logits / temp, dim = 1)
@@ -51,14 +49,14 @@ def train_one_epoch(model, loader, optimizer, device, args, teacher = None):
     for step, (images, labels) in tqdm(enumerate(loader), total = len(loader)):
         labels = labels.to(device)
 
-        ### < 1. 입력 준비 > ###
+        ### 1. 입력 준비 ###
         # AugMix 를 켜면 한 장당 (원본, 변형1, 변형2) 세 장이 들어온다
         if args.augmix:
             orig, aug1, aug2 = [img.to(device) for img in images]
         else:
             orig = images.to(device)
 
-        # 노이즈 / 블러 / 밝기 변형을 확률적으로 직접 넣는다 (원본 이미지에만 적용)
+        # 노이즈 / 블러 / 밝기 변형을 확률적으로 직접 넣는다 (원본 이미지에만! aug1, aug2 ㄴㄴ)
         if args.noise_aug > 0:
             orig = random_corrupt(orig, args.noise_aug)
 
@@ -72,6 +70,7 @@ def train_one_epoch(model, loader, optimizer, device, args, teacher = None):
         ### < 2. 예측 > ###
         logits = model(x)
 
+        # augmix 들어가면 org_img * 3이 되니까 3개씩 쪼개줌
         if args.augmix:
             logits_o, logits_1, logits_2 = torch.chunk(logits, 3)
         else:

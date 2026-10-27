@@ -23,7 +23,7 @@ CORRUPTIONS_MAIN = ["gaussian_noise", "shot_noise", "impulse_noise",
 # 배포본에 같이 들어 있는 참고용 4종
 CORRUPTIONS_EXTRA = ["speckle_noise", "gaussian_blur", "spatter", "saturate"]
 
-# 과제에 공지된 변형(Noise, Blur, 밝기)에 해당하는 것들을 묶은 표. 결과 요약에 쓴다.
+# 과제에 공지된 변형(Noise, Blur, 밝기)에 해당하는 것들을 묶은 표. 결과 요약에 쓴다. (이거는 변경될 확률이 높음, 후에 어떤 변형인지 나오면 그때 수정하자)
 GROUPS = {
     "noise": ["gaussian_noise", "shot_noise", "impulse_noise"],
     "blur": ["defocus_blur", "motion_blur", "gaussian_blur"],
@@ -32,7 +32,6 @@ GROUPS = {
 
 # 강도 하나당 이미지 수
 PER_SEVERITY = 10000
-
 
 # 약 2.9GB 를 받는다. 이미 받았으면 다시 받지 않고 압축만 푼다.
 def download_cifar100c(root):
