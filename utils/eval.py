@@ -32,9 +32,17 @@ def evaluate(model, loader, device):
     return correct / total
 
 
+# 변형별 정확도 줄 위에 찍는 머리글. 숫자 5개가 각각 강도 1(약함) ~ 5(강함) 에 해당한다.
+# 숫자 칸 너비(0.4305 = 6글자)에 맞춰서 가운데 정렬한다
+def print_severity_header():
+    level_text = " ".join("{:^6}".format("lv{}".format(level)) for level in range(1, 6))
+    print("{:<20} {}".format("severity (1~5)", level_text))
+
+
 # 진짜 CIFAR-100-C 평가. 결과는 {변형 이름: [강도1 정확도, ..., 강도5 정확도]}
 def evaluate_c(model, c_root, device, batch_size = 500, n = 10000):
     results = {}
+    print_severity_header()
 
     for name in CORRUPTIONS_MAIN + CORRUPTIONS_EXTRA:
         # 다운로드하지 않은 변형 파일은 건너뛴다
@@ -74,6 +82,8 @@ def evaluate_synthetic(model, test_ds, device, batch_size = 500, verbose = True)
 
     model.eval()
     results = {}
+    if verbose:
+        print_severity_header()
 
     for name, corrupt_fn in CORRUPTIONS.items():
         accs = []
