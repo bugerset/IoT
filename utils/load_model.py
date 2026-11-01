@@ -11,6 +11,7 @@
 import importlib
 import importlib.util
 import os
+import pickle
 import sys
 import torch
 import torch.nn as nn
@@ -70,7 +71,16 @@ def _build_external_model(spec, num_classes):
 
 # 모델 가중치 불러오기
 def _load_state(model, ckpt):
-    state = torch.load(ckpt, map_location = "cpu")
+    # torch 2.6 부터 torch.load 의 기본값은 "숫자(가중치)만 읽는 안전 모드" 이다.
+    # 일반 체크포인트(last.pt)는 숫자뿐이라 그대로 읽힌다.
+    # 그런데 train/prune.py 의 구조적 pruning 결과는 레이어 클래스 정보(Conv2d 등)까지 담고 있어서
+    # 안전 모드가 거부(UnpicklingError)한다. 이때만 전체 모드(weights_only = False)로 다시 읽는다.
+    # 전체 모드는 파일 안의 코드가 실행될 수 있으므로, 우리 팀이 직접 만든 파일에만 쓴다.
+    # (출처를 모르는 가중치 파일을 --ckpt 로 넘기지 말 것)
+    try:
+        state = torch.load(ckpt, map_location = "cpu")
+    except pickle.UnpicklingError:
+        state = torch.load(ckpt, map_location = "cpu", weights_only = False)
 
     # train/prune.py 의 구조적 pruning 결과: 채널 수가 바뀐 모델이라 구조부터 맞춰야 한다
     if "full_state_dict" in state:
