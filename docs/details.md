@@ -89,8 +89,9 @@ python -m train.main --model team_models/student.py:build --normalize --name stu
     --kd-alpha 0.9 --kd-temp 4
 
 # 3. Pruning (구조적: 채널을 실제로 줄임 / 비구조적: 보고서 비교용)
+#    train.prune 은 augmentation 이 기본으로 꺼져 있다. 재학습에도 --augmix --noise-aug 를 켜야 강건성이 유지된다
 python -m train.prune --model team_models/my_model.py:build --normalize --ckpt checkpoints/my/last.pt \
-    --method structured --ratio 0.3 --epoch 20 --kd --out checkpoints/pruned.pt
+    --method structured --ratio 0.3 --epoch 20 --kd --augmix --noise-aug 0.5 --out checkpoints/pruned.pt
 
 # 4. ONNX 변환 (+ PyTorch 와 top-1 일치율 확인)
 python -m deploy.export_onnx --model team_models/my_model.py:build --normalize --ckpt checkpoints/pruned.pt --out model.onnx
@@ -173,17 +174,19 @@ python -m evaluate.bench --model resnet18 --weights checkpoints/e01_resnet18/las
 
 | 단계 | 바꾸는 것 | 핵심 명령 (앞의 학습 옵션은 그대로 유지) | 보는 것 |
 |---|---|---|---|
-| e01 baseline | 기본 학습 | `python -m train.main --model resnet18 --name e01_resnet18` | 기준선. 이후 모든 행의 비교 대상 |
-| e02 강건성 학습 | AugMix, 변형 주입 | e01 에 `--augmix --noise-aug 0.5` 추가 | clean 은 조금 떨어져도 C 평균 / 공지3종이 올라야 한다 |
-| e03 teacher | 큰 모델 | `--model wrn28_10` + e02 와 같은 augmentation | teacher 는 Jetson 에 올리지 않는다. 정확도가 가장 높은 것이 목표 |
-| e04 KD student | 작은 모델 + teacher | `--model mobilenetv2 --teacher wrn28_10 --teacher-ckpt checkpoints/e03_.../last.pt --augmix --noise-aug 0.5` | e02 와 같은 크기 모델을 KD 없이 학습한 것(e04-base)과 비교해야 KD 효과를 안다 |
-| e05 구조적 pruning | 채널 줄이기 | `python -m train.prune --model mobilenetv2 --ckpt ... --method structured --ratio 0.3 --epoch 20 --kd --augmix --noise-aug 0.5 --out checkpoints/e05/pruned.pt` | `--ratio` 를 0.2 / 0.3 / 0.5 로 바꿔 params, MACs, 정확도 변화를 본다 |
+| e01 baseline | 기본 학습 | `python -m train.main --model resnet18 --name e01 --epoch 30` | 기준선. 이후 모든 행의 비교 대상 |
+| e02 노이즈 변형 | `--noise-aug 0.5` | e01 에 `--noise-aug 0.5` 만 추가 | clean 은 조금 떨어져도 C 평균 / 공지3종이 올라야 한다 |
+| e03 AugMix | `--augmix` | e02 에 `--augmix` 만 추가 | C 평균 / 공지3종이 더 오르는지. 이 e03 가 경량화의 기준 모델 |
+| e04 구조적 pruning (예정) | 채널 줄이기 | `python -m train.prune --model resnet18 --ckpt checkpoints/e03/last.pt --method structured --ratio 0.3 --epoch 20 --kd --augmix --noise-aug 0.5 --out checkpoints/e04/pruned.pt` | e03 대비 params, MACs, clean / C 평균 하락 폭 |
+| e05 pruning 비율 (예정) | `--ratio` 만 바꿈 (0.2 / 0.5 중 선택) | e04 와 같은 명령에서 `--ratio` 만 변경 | 크기와 정확도의 절충점 |
 | e05b 비구조적 pruning | 보고서 비교용 | 위에서 `--method unstructured` | 정확도는 비슷하지만 **Jetson 속도는 그대로**라는 것을 숫자로 보인다 |
-| e06 FP16 | ONNX -> TensorRT | `python -m deploy.export_onnx ...` 후 Jetson 에서 `python -m deploy.build_engine --onnx model.onnx --precision fp16` | 속도 이득. 정확도는 거의 그대로여야 한다 |
-| e07 INT8 | 양자화 | `python -m deploy.quantize --onnx model.onnx` 후 `--precision int8` 로 엔진 빌드 | 더 빠른 대신 정확도, 특히 변형 입력의 정확도가 얼마나 떨어지는지 |
+| e06 ONNX FP32 (예정) | 변환만 (재학습 없음) | `python -m deploy.export_onnx --model resnet18 --ckpt ... --out model.onnx` | PyTorch 와 top-1 일치율 99% 이상 |
+| e07 INT8 PTQ (예정) | 양자화 | `python -m deploy.quantize --onnx model.onnx` | fp32 대비 clean / C 하락 폭. 크면 `--calib-method percentile`, 그래도 크면 QAT 검토 |
+| e08 TensorRT (예정) | 엔진 빌드 + 속도 | Jetson 에서 `python -m deploy.build_engine --onnx model.onnx --precision fp16` 또는 `int8` | Jetson 에서 잰 p50, img/s. 맥에서는 할 수 없다 |
 
 참고
-- 단계는 `how.md` 의 순서(KD -> Pruning -> 양자화)를 따른다. 효과가 큰 것, 정확도를 덜 깎는 것부터 적용한다.
+- 단계는 `how.md` 의 순서(KD -> Pruning -> 양자화)를 따르되, 지금은 별도의 큰 teacher / 작은 student 를 쓰지 않는다. pruning 재학습의 KD(`--kd`)는 자르기 전의 원본 모델이 teacher 이다.
+- e04 이후(예정) 번호는 계획이다. 결과가 나오면 실제 순서에 맞춰 고친다.
 - pruning 과 이후 단계에는 **학습 때와 같은 `--model`, `--normalize`** 를 넘긴다.
 - 양자화 비교는 `quantize.py` 가 출력하는 fp32 / int8 표를 쓴다. calibration 에도 변형 이미지를 섞으므로(기본 50%) int8 이 약간 유리하다. 공정하게 보려면 `--calib-corrupt-ratio 0` 결과도 한 번 적어 둔다.
 - 후보 모델 비교(acc 대 latency 산점도, Pareto)를 위해 e01 단계에서 모델 2~3개를 **같은 조건**으로 돌려 둔다.

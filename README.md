@@ -42,8 +42,8 @@ python -m train.main --model resnet18 --name e01
 # ② 정확도 확인 (처음 한 번만 CIFAR-100-C 2.9GB 를 받는다)
 python -m evaluate.eval --download-c --model resnet18 --ckpt checkpoints/e01/last.pt
 
-# ③ 작게 만들기 (선택)                       채널을 30% 줄이고 20 epoch 다시 학습
-python -m train.prune --model resnet18 --ckpt checkpoints/e01/last.pt --ratio 0.3 --epoch 20 --kd --out checkpoints/e01_pruned.pt
+# ③ 작게 만들기 (선택)                       채널을 30% 줄이고 20 epoch 다시 학습 (재학습에도 augmentation 을 켜야 강건성이 유지된다)
+python -m train.prune --model resnet18 --ckpt checkpoints/e01/last.pt --ratio 0.3 --epoch 20 --kd --augmix --noise-aug 0.5 --out checkpoints/e01_pruned.pt
 
 # ④ ONNX 로 바꾸기
 python -m deploy.export_onnx --model resnet18 --ckpt checkpoints/e01_pruned.pt --out model.onnx
