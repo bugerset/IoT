@@ -53,7 +53,8 @@
 - **Clean val**: CIFAR-100 test 10,000장
 - **Corrupted val**: [CIFAR-100-C](https://zenodo.org/records/3555552) (본체 15종 + 추가 4종 = 19종 변형 × 5단계 강도. `C 평균`은 본체 15종 기준)
   - 공지된 Noise(gaussian/shot/impulse), Blur(defocus/motion/gaussian…), 밝기(brightness/contrast)를 **우선 보고**, 나머지는 참고만 한다.
-- 지표: clean acc, corrupted 평균 acc, 공지 3종 평균 acc, (선택) mCE
+- **어려운 세트**: 공지 3종 말고 온갖 변형(CIFAR-100-C 19종 + 새 변형 8종 + 겹친 변형)을 섞은 평가 세트. `data/make_hard_set.py` 로 만들고 `evaluate/eval_hard.py` 로 잰다. 구성과 결과는 `results.md`
+- 지표: clean acc, corrupted 평균 acc, 공지 3종 평균 acc, 어려운 세트 정확도, (선택) mCE
 - **주의**: 학습 augmentation에 CIFAR-100-C와 *똑같은* 변형 함수를 쓰면 검증이 낙관적으로 나온다. 일부 변형 종류(예: 원래 공지에 없던 것)는 학습에 쓰지 말고 hold-out으로 남겨 "모르는 변형"에 대한 일반화를 본다.
 
 ---
