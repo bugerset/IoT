@@ -35,7 +35,12 @@ def main():
     print(f"Device => {device}")
 
     ### Dataset -> DataLoader 생성 (torch에서 학습을 위해 데이터 로더를 만드는 코드) ###
-    train_ds, test_ds = cifar100.get_cifar100(root = args.data_root, augmix = args.augmix)
+    train_ds, test_ds = cifar100.get_cifar100(
+        root = args.data_root,
+        augmix = args.augmix,
+        augmix_all = args.augmix_all,
+        augmix_severity = args.augmix_severity
+    )
 
     train_loader = DataLoader(train_ds, batch_size = args.batch_size, shuffle = True,
         num_workers = args.num_workers, drop_last = True)
