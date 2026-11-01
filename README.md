@@ -14,7 +14,7 @@ pip install -r requirements.txt
 ```
 train/      학습, 가지치기      main.py(학습)  prune.py(pruning)
 deploy/     변환, 양자화, 배포   export_onnx.py  quantize.py  build_engine.py
-evaluate/   평가, 측정, 시연     eval.py(정확도)  bench.py(속도)  predict.py(시연용)
+evaluate/   평가, 측정, 시연     eval.py(정확도)  eval_hard.py(어려운 세트)  bench.py(속도)  predict.py(시연용)
 data/ models/ utils/            도구가 가져다 쓰는 부품 (직접 실행하지 않음)
 results.md                      실험 결과 기록 표
 ```
@@ -42,8 +42,12 @@ python -m train.main --model resnet18 --name e01
 # ② 정확도 확인 (처음 한 번만 CIFAR-100-C 2.9GB 를 받는다)
 python -m evaluate.eval --download-c --model resnet18 --ckpt checkpoints/e01/last.pt
 
-# ③ 작게 만들기 (선택)                       채널을 30% 줄이고 20 epoch 다시 학습
-python -m train.prune --model resnet18 --ckpt checkpoints/e01/last.pt --ratio 0.3 --epoch 20 --kd --out checkpoints/e01_pruned.pt
+# ②-2 어려운 세트로 강건성 확인 (공지 3종 말고 온갖 변형을 섞은 세트. CIFAR-100-C 가 받아져 있어야 한다)
+python -m data.make_hard_set --out ./hard_set --n 10000        # 한 번만 만들면 된다
+python -m evaluate.eval_hard --model resnet18 --ckpt checkpoints/e01/last.pt --data ./hard_set
+
+# ③ 작게 만들기 (선택)                       채널을 30% 줄이고 20 epoch 다시 학습 (재학습에도 augmentation 을 켜야 강건성이 유지된다)
+python -m train.prune --model resnet18 --ckpt checkpoints/e01/last.pt --ratio 0.3 --epoch 20 --kd --augmix --noise-aug 0.5 --out checkpoints/e01_pruned.pt
 
 # ④ ONNX 로 바꾸기
 python -m deploy.export_onnx --model resnet18 --ckpt checkpoints/e01_pruned.pt --out model.onnx
@@ -65,6 +69,8 @@ python -m deploy.build_engine --onnx model_int8.onnx --precision int8 --engine m
 - 한 번에 **하나만** 바꾼다. (예: AugMix 만 켜기)
 - 돌린 뒤 바로 `results.md` 에 한 줄 적는다. 실행한 **명령**도 같이 적는다.
 - 강건성 점수는 `--synthetic` 말고 **진짜 CIFAR-100-C** 로 잰다.
+- 모델마다 **어려운 세트**(`eval_hard`)도 같이 잰다. 시드는 기본값(845) 그대로 둬서 모두 같은 세트로 비교한다.
+  `data/make_hard_set.py` 의 변형 함수는 학습 augmentation 에 쓰지 않는다 (쓰면 처음 보는 변형이 아니게 된다).
 
 ## 6. 학습 점수는 나오는데 평가(CIFAR-100-C)가 약할 때
 

@@ -51,9 +51,10 @@
 비공개 테스트셋을 흉내 내는 **로컬 검증셋**이 없으면 어떤 결정도 근거가 없다.
 
 - **Clean val**: CIFAR-100 test 10,000장
-- **Corrupted val**: [CIFAR-100-C](https://zenodo.org/records/3555552) (15종 변형 × 5단계 강도)
+- **Corrupted val**: [CIFAR-100-C](https://zenodo.org/records/3555552) (본체 15종 + 추가 4종 = 19종 변형 × 5단계 강도. `C 평균`은 본체 15종 기준)
   - 공지된 Noise(gaussian/shot/impulse), Blur(defocus/motion/gaussian…), 밝기(brightness/contrast)를 **우선 보고**, 나머지는 참고만 한다.
-- 지표: clean acc, corrupted 평균 acc, 공지 3종 평균 acc, (선택) mCE
+- **어려운 세트**: 공지 3종 말고 온갖 변형(CIFAR-100-C 19종 + 새 변형 8종 + 겹친 변형)을 섞은 평가 세트. `data/make_hard_set.py` 로 만들고 `evaluate/eval_hard.py` 로 잰다. 구성과 결과는 `results.md`
+- 지표: clean acc, corrupted 평균 acc, 공지 3종 평균 acc, 어려운 세트 정확도, (선택) mCE
 - **주의**: 학습 augmentation에 CIFAR-100-C와 *똑같은* 변형 함수를 쓰면 검증이 낙관적으로 나온다. 일부 변형 종류(예: 원래 공지에 없던 것)는 학습에 쓰지 말고 hold-out으로 남겨 "모르는 변형"에 대한 일반화를 본다.
 
 ---
@@ -109,10 +110,11 @@
 시간을 재는 과제라면 당일에 코드를 고치는 순간 진다. **한 줄 실행**으로 끝나게 만든다.
 
 ```bash
-python predict.py --data /path/to/private --engine model_fp16.engine --out pred.csv
+python -m evaluate.predict --data /path/to/private --weights model.onnx --out pred.csv
 ```
 
 - 이미지 로딩 → 전처리 → 배치 추론 → 결과 저장까지 자동
+- (참고) `predict` 는 `.pt` 와 `.onnx` 만 읽는다. `.engine` 을 직접 읽는 경로는 아직 없다 (`docs/details.md` "아직 정해지지 않은 것")
 - 전처리는 GPU/멀티스레드로 해서 데이터 로딩이 병목이 되지 않게 한다
 - 처리 중 로그: 장수, 경과 시간, img/s
 - **리허설**: CIFAR-100-C 일부를 "가짜 비공개 셋"으로 폴더 구조까지 흉내 내서, 처음부터 끝까지 타이머를 켜고 2회 이상 돌려본다
