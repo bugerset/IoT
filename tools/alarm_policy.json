@@ -1,0 +1,127 @@
+{
+  "version": 1,
+  "scene_thresholds": {
+    "window_s": 2,
+    "confident_conf": 0.7,
+    "dark_below": 300,
+    "lying_short_s": 3,
+    "lying_long_s": 10,
+    "lost_person_hold_s": 5,
+    "recovered_hold_s": 10
+  },
+  "notify_levels": {
+    "violence": "emergency",
+    "fall_unresponsive": "emergency",
+    "fall_check": "warning",
+    "possible_violence": "warning",
+    "fall_recovered": "info",
+    "dark_noise": "info",
+    "alarm_cleared": "info"
+  },
+  "scene_rules": [
+    {
+      "id": "fall_unresponsive",
+      "when": {"fall_state": "fallen", "lying_level": "long", "loud": false},
+      "calls": [
+        {"name": "notify", "arguments": {"reason": "fall_unresponsive"}},
+        {"name": "set_led", "arguments": {"mode": "blink_fast"}},
+        {"name": "sound_buzzer", "arguments": {"pattern": "siren"}}
+      ],
+      "why": "쓰러져 오래 누워 있는데 소리가 없으면 반응이 없는 것이므로 가장 위급하게 다룹니다."
+    },
+    {
+      "id": "violence",
+      "when": {"action": "punch", "loud": true},
+      "calls": [
+        {"name": "notify", "arguments": {"reason": "violence"}},
+        {"name": "set_led", "arguments": {"mode": "blink_fast"}},
+        {"name": "sound_buzzer", "arguments": {"pattern": "siren"}}
+      ],
+      "why": "주먹질 동작에 큰 소리까지 겹치면 폭력으로 봅니다."
+    },
+    {
+      "id": "fall_check",
+      "when": {"fall_state": "fallen", "lying_level": {"in": ["short", "long"]}},
+      "calls": [
+        {"name": "notify", "arguments": {"reason": "fall_check"}},
+        {"name": "set_led", "arguments": {"mode": "on"}},
+        {"name": "sound_buzzer", "arguments": {"pattern": "short"}}
+      ],
+      "why": "쓰러진 뒤 일정 시간 누워 있으면 괜찮은지 확인을 요청합니다."
+    },
+    {
+      "id": "fall_wait",
+      "when": {"fall_state": "fallen"},
+      "calls": [],
+      "why": "쓰러진 직후 3초 미만에는 아직 아무것도 하지 않고, 다른 규칙(dark_noise 등)으로 새지 않게 막습니다."
+    },
+    {
+      "id": "possible_violence",
+      "when": {"action": "punch", "confident": true},
+      "calls": [
+        {"name": "notify", "arguments": {"reason": "possible_violence"}},
+        {"name": "set_led", "arguments": {"mode": "blink_slow"}}
+      ],
+      "why": "소리는 없지만 주먹질 확신이 높으면 폭력 가능성으로 알립니다."
+    },
+    {
+      "id": "fall_recovered",
+      "when": {"fall_state": "recovered"},
+      "calls": [
+        {"name": "notify", "arguments": {"reason": "fall_recovered"}}
+      ],
+      "why": "쓰러졌던 사람이 일어났음을 알립니다."
+    },
+    {
+      "id": "dark_noise",
+      "when": {"is_dark": true, "loud": true},
+      "calls": [
+        {"name": "notify", "arguments": {"reason": "dark_noise"}},
+        {"name": "set_led", "arguments": {"mode": "on"}}
+      ],
+      "why": "어두운데 큰 소리가 나면 알리고 불을 켭니다."
+    },
+    {
+      "id": "normal",
+      "when": {},
+      "calls": [],
+      "why": "위 어느 것에도 해당하지 않으면 아무것도 하지 않습니다."
+    }
+  ],
+  "commands": [
+    {
+      "id": "alarm_off",
+      "examples": ["경보 꺼줘", "다 꺼", "괜찮아 경보 멈춰"],
+      "calls": [
+        {"name": "notify", "arguments": {"reason": "alarm_cleared"}},
+        {"name": "set_led", "arguments": {"mode": "off"}},
+        {"name": "sound_buzzer", "arguments": {"pattern": "off"}}
+      ],
+      "why": "경보를 모두 해제하고 해제 사실을 알립니다."
+    },
+    {
+      "id": "buzzer_off",
+      "examples": ["부저만 꺼", "소리 꺼줘"],
+      "calls": [
+        {"name": "sound_buzzer", "arguments": {"pattern": "off"}}
+      ],
+      "why": "부저만 끕니다."
+    },
+    {
+      "id": "led_off",
+      "examples": ["불 꺼", "LED 꺼줘"],
+      "calls": [
+        {"name": "set_led", "arguments": {"mode": "off"}}
+      ],
+      "why": "LED만 끕니다."
+    },
+    {
+      "id": "status",
+      "examples": ["지금 어때?", "상황 알려줘"],
+      "calls": [
+        {"name": "get_scene", "arguments": {}}
+      ],
+      "why": "지금 장면을 읽어 상태를 알려 줍니다."
+    }
+  ]
+}

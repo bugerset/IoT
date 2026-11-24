@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "people": {"type": "integer", "minimum": 0},
+    "action": {"type": "string", "enum": ["normal", "fall", "punch"]},
+    "conf": {"type": "number", "minimum": 0, "maximum": 1},
+    "confident": {"type": "boolean"},
+    "duration_s": {"type": "number", "minimum": 0},
+    "posture": {"type": "string", "enum": ["none", "standing", "sitting", "lying"]},
+    "lying_s": {"type": "number", "minimum": 0},
+    "lying_level": {"type": "string", "enum": ["none", "short", "long"]},
+    "fall_state": {"type": "string", "enum": ["none", "fallen", "recovered"]},
+    "light": {"type": "integer", "minimum": 0, "maximum": 1023},
+    "is_dark": {"type": "boolean"},
+    "loud": {"type": "boolean"}
+  },
+  "required": ["people", "action", "conf", "confident", "duration_s", "posture", "lying_s", "lying_level", "fall_state", "light", "is_dark", "loud"],
+  "additionalProperties": false
+}
