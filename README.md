@@ -6,7 +6,7 @@ Jetson Orin Nano 한 대에서 CSI 카메라로 쓰러짐·주먹 휘두름을 �
 
 ## 1. 시스템 구성
 
-- [ ] Jetson 모델 / JetPack 버전: Jetson Orin Nano 8GB / JetPack 버전 (조각 2에서 작성)
+- [ ] Jetson 모델 / JetPack 버전: Jetson Orin Nano 8GB / JetPack 6.x 기준 (Ubuntu 22.04, Python 3.10 이상 필요). 정확한 버전은 조각 2에서 작성
 - [ ] LLM 오케스트레이터와 전문가 모델(딥러닝) 역할 (조각 16에서 작성)
 - [ ] LLM에 제공하는 함수(도구) 목록 (`tools/schema.json`)
   - `get_scene`: 지금 장면(사람 수, 동작, 자세, 누운 단계, 쓰러짐 상태, 밝기, 소리)을 읽습니다.

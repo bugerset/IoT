@@ -1,2 +1,2 @@
-jsonschema
-pytest
+jsonschema>=4.18,<5
+pytest>=7,<9
