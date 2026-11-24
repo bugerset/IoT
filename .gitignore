@@ -1,1 +1,14 @@
 .DS_Store
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+*.mp4
+*.avi
+*.mov
+*.gguf
+*.engine
+*.onnx
+*.pt
+results_*.json
