@@ -77,6 +77,26 @@ def rule_level(rule: Json, policy: Json) -> str:
     return "none"
 
 
+# 사람별 장면 목록 -> 그중 쓸 장면 하나 (빈 목록이면 ValueError)
+# 고르는 기준: ① 걸린 규칙의 경보 수준이 높은 쪽 ② 같으면 규칙 목록에서 앞선 규칙 ③ 그래도 같으면 먼저 나온 장면
+# (왜 "가장 앞 규칙"만 보지 않나: 한 사람이 막 쓰러져 fall_wait(호출 없음)에 걸리면,
+#  다른 사람의 possible_violence(warning)가 가려져 경보가 안 나간다)
+# 예: A=fall_wait(none), B=possible_violence(warning) -> B 의 장면
+def pick_scene(scenes: list[Json], policy: Json) -> Json:
+    if not scenes:
+        raise ValueError("장면 목록이 비어 있습니다")
+    levels = ["none", *NOTIFY_LEVELS]
+    rule_ids = [rule["id"] for rule in policy["scene_rules"]]
+
+    def priority(scene: Json) -> tuple[int, int]:
+        rule = match_rule(scene, policy)
+        # 수준은 높을수록, 규칙 위치는 앞일수록 좋으므로 수준에 -를 붙여 작은 쪽이 우선
+        return -levels.index(rule_level(rule, policy)), rule_ids.index(rule["id"])
+
+    # min 은 값이 같으면 먼저 나온 것을 돌려준다
+    return min(scenes, key=priority)
+
+
 # [장면 일관성]
 # 누운 시간(초) -> 단계. 예: 문턱이 3초/10초일 때  2 -> "none", 5 -> "short", 12 -> "long"
 # 경계값 포함 (>=): 정확히 3초면 "short"

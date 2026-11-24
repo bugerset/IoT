@@ -18,6 +18,7 @@ from tools.check_policy import (
     consistent_prefix,
     load_all,
     match_rule,
+    pick_scene,
     rule_level,
     valid_scene,
 )
@@ -172,6 +173,37 @@ def test_fallen_long_loud_is_fall_check() -> None:
 )
 def test_rule_level(rule_id: str, level: str) -> None:
     assert rule_level(rule(POLICY, rule_id), POLICY) == level
+
+
+# [여러 사람] pick_scene: 사람별 장면 중 쓸 장면 하나
+# 한 명이 막 쓰러져(fall_wait, 호출 없음) 있어도 다른 사람의 possible_violence(warning)가 가려지면 안 된다
+def test_pick_scene_prefers_higher_level_over_earlier_rule() -> None:
+    just_fallen = scene(**FALLEN, lying_s=1)
+    quiet_punch = scene(**PUNCH)
+    assert valid_scene(just_fallen, SCENE_SCHEMA, POLICY) == []
+    assert valid_scene(quiet_punch, SCENE_SCHEMA, POLICY) == []
+    assert match_rule(just_fallen, POLICY)["id"] == "fall_wait"
+    assert match_rule(quiet_punch, POLICY)["id"] == "possible_violence"
+    assert pick_scene([just_fallen, quiet_punch], POLICY) is quiet_punch
+
+
+# 수준이 같으면(둘 다 emergency) 규칙 목록에서 앞선 fall_unresponsive 쪽. 순서를 뒤집어도 같다
+def test_pick_scene_same_level_prefers_earlier_rule() -> None:
+    unresponsive = RULE_SCENES[0][1]
+    violence = RULE_SCENES[1][1]
+    assert pick_scene([violence, unresponsive], POLICY) is unresponsive
+    assert pick_scene([unresponsive, violence], POLICY) is unresponsive
+
+
+# 한 명이면 그 장면
+def test_pick_scene_single_scene() -> None:
+    only = scene(**PUNCH)
+    assert pick_scene([only], POLICY) is only
+
+
+def test_pick_scene_empty_list_raises() -> None:
+    with pytest.raises(ValueError):
+        pick_scene([], POLICY)
 
 
 # [정책을 망가뜨리면 잡히는지] 아래는 모두 broken() 으로 한 군데만 고친 뒤,
