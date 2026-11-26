@@ -75,6 +75,38 @@ event의 장면 규칙별 개수입니다. 호출이 있는 6개 규칙은 같�
 
 학습 문장 중 평가 문장과 같거나 비슷한 것은 만들 때 버립니다. 공백, 대소문자, 끝의 `?!.`를 무시하고 비교하며, `difflib.SequenceMatcher` 유사도가 0.8 이상이면 비슷하다고 봅니다. (예: 평가 "음악 틀어"와 학습 "음악 틀어줘") 이벤트는 user 문장이 항상 같으므로 평가 문항과 같은 장면 dict를 가진 행을 버립니다. 이렇게 해야 외운 것이 아니라 일반화했는지 평가할 수 있습니다. `llm.check_dataset`이 겹침이 0인지 다시 확인합니다.
 
+## 채점
+
+평가셋을 llama-server(OpenAI 호환 `/v1/chat/completions`)에 보내 함수 호출을 채점합니다. 실제 장치는 움직이지 않고, 모델이 부른 호출만 정답과 비교합니다. 서버는 `--jinja`로 띄워야 `tools`가 chat template에 들어갑니다.
+
+```
+llama-server -m <모델.gguf> --jinja --port 8080
+python -m llm.fc_eval --tag my-model            # results_my-model.json 과 화면 요약
+python -m llm.fc_eval --url http://localhost:8080 --eval dataset/llm/eval_set.jsonl --tag my-model --out r.json --timeout 60 --max-steps 6 --verbose
+```
+
+문항마다 두 가지로 채점합니다.
+
+- next(다음 호출): 문항 messages 그대로 한 번 요청해 첫 호출 하나가 expect의 첫 호출과 같은지 봅니다. 판정은 `ok`, `no_call`(불러야 하는데 안 부름), `wrong_tool`, `wrong_args`, `unwanted_call`(부르면 안 되는데 부름), `request_failed`입니다. 인자는 대소문자, 앞뒤 공백, 숫자 문자열(`"45"`와 `45`)을 같게 봅니다.
+- full(끝까지): 모델이 호출하면 가짜 도구 결과를 붙여 다시 요청하고, 호출 없는 응답이 오거나 `--max-steps`번 요청하면 멈춥니다. 모은 호출 목록이 expect 전체와 같으면 `ok`, 아니면 `mismatch`, 요청이 실패하면 `request_failed`입니다. 상한에서 멈췄으면 `hit_max_steps`가 true입니다.
+
+요청 본문에 `chat_template_kwargs: {"enable_thinking": false}`를 넣어 Qwen3 같은 모델의 생각 모드를 끕니다(학습 데이터에 think가 없고, 켜 두면 `max_tokens` 256 안에 호출 전에 잘립니다).
+
+가짜 도구 결과는 `docs/alarm-policy.md` 4절 모양입니다. 호출이 도구 스키마에 맞지 않으면 `{"ok": false, "error": ...}`를 줍니다. 서버가 꺼져 있거나 오류·시간 초과면 그 문항만 `request_failed`로 치고 나머지를 계속 채점하며, 종료 코드는 0입니다.
+
+결과 파일(`results_<tag>.json`, git에 올리지 않음)의 필드입니다.
+
+| 필드 | 뜻 |
+|---|---|
+| `tag`, `url`, `eval`, `n` | 모델 이름, 서버 주소, 평가 파일, 문항 수 |
+| `next` | `accuracy`, `counts`(판정별 개수), `by_kind`(종류별 `ok`, `n`, `accuracy`) |
+| `full` | `accuracy`, `by_kind` |
+| `combo_accuracy` | expect 호출이 2개 이상인 문항의 full 정확도 |
+| `no_call_accuracy` | expect가 `[]`인 문항의 next 정확도 |
+| `avg_sec`, `tokens_per_s` | 요청 1번당 평균 시간, 평균 토큰/초(서버가 `timings`나 `usage`를 주지 않으면 null) |
+| `truncated` | `finish_reason`이 `length`(잘림)였던 요청 수입니다. 문항별 `items[].truncated`는 그 문항의 요청 중 하나라도 잘렸는지입니다. 잘린 것과 `no_call`을 구분하는 데 씁니다. |
+| `items` | 문항별 `id`, `kind`, `expect`, `next`(`verdict`, `got`, `content`), `full`(`verdict`, `calls`, `hit_max_steps`), `sec` |
+
 ## 평가셋 검수 체크리스트
 
 `eval_set.jsonl`은 AI가 쓴 초안입니다. 정답(expect)은 `llm.check_dataset`이 정책으로 다시 계산해 맞는지 확인하지만, 아래는 사람이 직접 봐야 합니다.
