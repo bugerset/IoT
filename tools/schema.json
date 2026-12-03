@@ -1,0 +1,71 @@
+[
+  {
+    "type": "function",
+    "function": {
+      "name": "get_scene",
+      "description": "지금 장면(사람 수, 동작, 자세, 누운 단계, 쓰러짐 상태, 밝기, 소리)을 읽는다.",
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "notify",
+      "description": "휴대폰으로 알림을 보낸다. 알림 수준과 문장은 사유에 따라 장치가 정한다.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "enum": ["violence", "fall_unresponsive", "fall_check", "possible_violence", "fall_recovered", "dark_noise", "alarm_cleared"],
+            "description": "알림 사유"
+          }
+        },
+        "required": ["reason"],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "set_led",
+      "description": "LED 모드를 정한다.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": ["off", "on", "blink_slow", "blink_fast"],
+            "description": "LED 모드"
+          }
+        },
+        "required": ["mode"],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "sound_buzzer",
+      "description": "부저를 울린다. short는 한 번 짧게, siren은 off를 받을 때까지 계속 울린다.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "pattern": {
+            "type": "string",
+            "enum": ["off", "short", "siren"],
+            "description": "부저 패턴"
+          }
+        },
+        "required": ["pattern"],
+        "additionalProperties": false
+      }
+    }
+  }
+]
