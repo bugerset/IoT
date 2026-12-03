@@ -149,7 +149,7 @@ LED·조도 핀은 강의 `led_serial.ino`와 같게 두어 강의 코드를 그
 | 무엇 | 지금 (slice 브랜치) | 바꿀 것 |
 |---|---|---|
 | 함수 | `get_scene()`, `notify(reason)`, `set_led(mode: off/on/blink_slow/blink_fast)`, `sound_buzzer(pattern: off/short/siren)` | **이름·인자 그대로.** `set_led` `on` = 무드등 겸 확인 불빛 |
-| `notify` 사유 | violence, fall_unresponsive, fall_check, possible_violence, fall_recovered, dark_noise, alarm_cleared | `violence`·`possible_violence` 삭제, `fall_offscreen`·`fall_acked`·`bump`·`night_walk` 추가 |
+| `notify` 사유 | violence, fall_unresponsive, fall_check, possible_violence, fall_recovered, dark_noise, alarm_cleared | `violence`·`possible_violence` 삭제, `fall_offscreen`·`fall_acked`·`night_walk` 추가 |
 | 장면(`scene_schema.json`) | people, action(normal/fall/punch), conf, confident, duration_s, posture, lying_s, lying_level, fall_state, light, is_dark, loud | `action`에서 `punch` 삭제, **`impact`·`imu_lying`·`wearable_ok`·`ack`** 추가 (`wearable_ok=false`면 나머지 셋은 `false`) |
 | `fall_unresponsive` 조건 | fallen + 오래 누움 + `loud=false` | fallen + 오래 누움 + **`ack=false`**(흔들어 응답 없음) |
 | 손으로 맞출 곳 | — | `llm/prompts.py` 규칙 목록, `make_train_data.py`의 주먹 문장 표, eval 중 주먹·폭력 문항 12개, 정책·데이터 테스트의 폭력 케이스 |
@@ -164,13 +164,12 @@ LED·조도 핀은 강의 `led_serial.ino`와 같게 두어 강의 코드를 그
 | fall_check | `fall_state=fallen`, `lying_level` short/long | `notify(fall_check)` + `set_led(on)` + `sound_buzzer(short)` |
 | fall_wait | `fall_state=fallen` (3초 미만) | 호출 없음 |
 | fall_recovered | `fall_state=recovered` | `notify(fall_recovered)` |
-| bump (새) | `impact`, `imu_lying=false`, 카메라 standing | `notify(bump)`만 |
 | dark_noise | `is_dark`, `loud` | `notify(dark_noise)` + `set_led(on)` |
 | night_walk (새) | `is_dark`, 카메라 standing | `set_led(on)` (무드등, 알림 없음) |
-| normal | 그 밖 (카메라 lying인데 쓰러짐·충격 없음 = 쉬는 중 포함) | 호출 없음 |
+| normal | 그 밖 (카메라 lying인데 쓰러짐·충격 없음 = 쉬는 중, 충격은 있었지만 눕지 않음 = 털썩 앉기·부딪힘 포함) | 호출 없음 |
 
 - 사용자 명령(`commands`)은 그대로: 경보 꺼줘 / 부저만 꺼 / 불 꺼 / 지금 어때?. 보호자 폰 MQTT 질문도 같은 명령으로 들어감
-- `wearable_ok=false`면 IMU 규칙(fall_acked·fall_offscreen·bump)은 안 맞고 카메라 규칙만 남음. 보고에 "웨어러블 연결 끊김"
+- `wearable_ok=false`면 IMU 규칙(fall_acked·fall_offscreen)은 안 맞고 카메라 규칙만 남음. 보고에 "웨어러블 연결 끊김"
 - 화면 밖 낙상이 오래가면 `fall_state`가 IMU로도 `fallen`이 되게 할지(=fall_unresponsive로 올라감)는 조각 7에서 정함
 
 ## 조각 순서와 의존 관계
@@ -221,7 +220,7 @@ LED·조도 핀은 강의 `led_serial.ino`와 같게 두어 강의 코드를 그
 - **출발:** `ble_imu.ino`(수정 없음), `ble_common.py`, `imu_tilt.py`, 과제 3 흔들림
 - **파일:** `firmware/ble_imu/`(복사본), `agent/ble_imu_link.py`, `tests/test_ble_imu_link.py`
 - **변경:** 허리 벨트에 보드 + 보조배터리. Notify → 큐 → 최신 상태 유지
-  - `impact`: 가속도 크기가 문턱값(예: 2.5 g) 넘은 뒤 몇 초간 true
+  - `impact`: 가속도 크기가 문턱값(예: 2.5 g) 넘은 뒤 몇 초간 true. **유지 시간은 `imu_lying` 확정 시간보다 길게**(예: 확정 2초면 유지 5초) — 충격 직후 누움이 확정될 때까지 `impact`가 남아 있어야 fall_offscreen이 맞음
   - `imu_lying`: `roll_pitch` 결과가 수평 근처로 일정 시간 이상 (히스테리시스는 `imu_tilt.py` 방식)
   - `ack`: 자이로 크기가 문턱값(과제 3 기준값 부근)을 넘는 흔들림이 `impact` 뒤에 있으면 true
   - `wearable_ok`: 마지막 패킷 1초 이내. 끊기면 보드 주소로만 재연결(백오프). seq로 손실 수 셈
