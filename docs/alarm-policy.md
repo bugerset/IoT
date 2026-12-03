@@ -151,7 +151,9 @@ messages에는 system을 넣지 않습니다. 평가 로더가 `SYSTEM_PROMPT`�
 - **fallen 진입:** 카메라가 급히 넘어진 뒤 누움을 보거나, 최근 몇 초 안에 impact가 있었고 imu_lying인 경우입니다. (people 수와 무관)
 - **fallen 해제:** (a) 카메라에 standing/sitting이 보이고 imu_lying이 false(끊김 포함)이거나, (b) 웨어러블 연결 상태에서 imu_lying이 true였다가 false로 바뀌고 카메라가 lying이 아닐 때입니다.
 - **fallen 유지:** 그 밖(사람 놓침, BLE 끊김, IMU가 누움을 아직 확정하지 못한 채 카메라가 lying)에는 유지합니다. 따라서 진입 직후의 imu_lying=false만으로는 풀리지 않습니다. 카메라는 standing인데 imu_lying=true인 fallen은 방문자가 서 있는 경우입니다.
-- **ack:** fallen이고 lying_level이 short 이상이 된 뒤의 흔들기만 인정하고, 그 낙상이 끝날 때까지 유지합니다. impact와 무관합니다. (넘어질 때의 회전은 ack가 아님)
+- **ack:** fallen이고 lying_level이 short 이상이 된 뒤의 흔들기만 인정하고, 그 낙상이 끝날 때까지 유지합니다. 단, 아래 재확인이 되면 false로 돌아갑니다. impact와 무관합니다. (넘어질 때의 회전은 ack가 아님)
+- **응답 후 재확인:** ack 뒤 60초가 지나도 fallen이면 ack를 false로, lying_s를 0으로 되돌려 확인 단계(3초 확인 부저, 10초 사이렌)를 다시 거칩니다.
+- **센서 이상(보드 떨어뜨림):** 카메라는 standing인데 imu_lying=true인 상태가 5초 이어지면 센서 이상으로 보고, wearable_ok=false(impact, imu_lying도 false)로 두고 fallen을 풉니다. 위의 "방문자" 경우도 5초가 지나면 이 처리를 받습니다.
 - fallen이 해제되면 recovered가 됩니다.
 - recovered에서 recovered_hold_s가 지나면 none으로 돌아갑니다.
 
@@ -164,6 +166,8 @@ people, action, conf, confident, duration_s, lying_s, light, impact, imu_lying, 
 - 소파에 털썩 눕는 동작은 낙상과 헷갈릴 수 있습니다.
 - `night_walk`, `fall_acked`, `fall_check`, `dark_noise`가 켠 LED는 "불 꺼" 전까지 켜져 있습니다.
 - 웨어러블이 끊기면 흔들어 응답(ack)할 수 없습니다.
-- 한 번 응답(ack)하면 같은 낙상에서는 경보가 다시 올라가지 않습니다.
+- 응답(ack)한 뒤 60초 동안은 상태가 나빠져도 경보가 올라가지 않습니다.
+- 화면 밖에서 쓰러졌는데 다른 사람이 카메라 앞에 서 있으면, 센서 이상으로 잘못 보고 낙상을 풀 수 있습니다.
+- 보호자의 "괜찮대" 같은 전언은 사이렌까지 끕니다. 질문과 혼동하는지는 튜닝 후 평가셋 짝 문항 점수로 확인하고 유지할지 정합니다.
 - 착용 센서 값은 한 사람의 것이라, 여러 사람이 있을 때 누가 착용자인지 가리지 않습니다.
 - 벽에 기대 주저앉은 채 IMU가 눕지 않으면 낙상이 풀릴 수 있습니다.

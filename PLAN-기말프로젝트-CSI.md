@@ -220,7 +220,7 @@ LED·조도 핀은 강의 `led_serial.ino`와 같게 두어 강의 코드를 그
 - **변경:** 허리 벨트에 보드 + 보조배터리. Notify → 큐 → 최신 상태 유지
   - `impact`: 가속도 크기가 문턱값(예: 2.5 g) 넘은 뒤 몇 초간 true
   - `imu_lying`: `roll_pitch` 결과가 수평 근처로 일정 시간 이상 (히스테리시스는 `imu_tilt.py` 방식)
-  - `ack`: 자이로 크기가 문턱값(과제 3 기준값 부근)을 넘는 흔들림. fallen이고 `lying_level`이 short 이상이 된 뒤의 것만 인정하고 그 낙상이 끝날 때까지 유지 (`impact`와 무관, 넘어지는 회전은 ack 아님). fallen·`lying_level`은 조각 7이 앎
+  - `ack`: 자이로 크기가 문턱값(과제 3 기준값 부근)을 넘는 흔들림. fallen이고 `lying_level`이 short 이상이 된 뒤의 것만 인정하고 그 낙상이 끝날 때까지 유지, 단 조각 7의 60초 재확인 때 false (`impact`와 무관, 넘어지는 회전은 ack 아님). fallen·`lying_level`은 조각 7이 앎
   - `impact` 기억 시간은 `imu_lying` 확정 시간보다 길게
   - `wearable_ok`: 마지막 패킷 1초 이내. 끊기면 보드 주소로만 재연결(백오프). seq로 손실 수 셈
 - **결과:** `python -m agent.ble_imu_link` → `{"impact":false,"imu_lying":false,"ack":false,"wearable_ok":true,"rate_hz":20.0,"lost":0}` 갱신
@@ -258,6 +258,8 @@ LED·조도 핀은 강의 `led_serial.ino`와 같게 두어 강의 코드를 그
   - fallen 유지: 그 밖(사람 놓침, BLE 끊김, IMU가 누움을 아직 확정하지 못한 채 카메라가 lying)에는 유지 (진입 직후 `imu_lying=false`만으로는 풀리지 않음). 카메라 standing + `imu_lying=true`인 fallen은 방문자가 서 있는 경우
   - 사이렌: 낙상 종료만으로는 안 꺼지고 alarm_off, buzzer_off 명령, 착용자 응답(`fall_acked`)으로 꺼짐
   - fallen이면 `lying_s`는 fallen이 된 시각부터 지난 초
+  - 응답 후 재확인: ack 뒤 60초가 지나도 fallen이면 `ack=false`, `lying_s=0`으로 되돌림
+  - 센서 이상: 카메라 standing + `imu_lying=true`가 5초 이어지면 `wearable_ok=false`로 두고 fallen 해제
 - **검증 (B2 근거):** 상황표 — 카메라 앞 넘어짐 / 카메라 밖 넘어짐 / 천천히 눕기 / 털썩 앉기 / 보드 떨어뜨림 / 어두운 곳 넘어짐 — 각 5회 이상에서 **카메라 단독 vs IMU 단독 vs 카메라+IMU+소리+조도**의 오탐·미탐 수 비교
 
 ### 8. [C] LLM 함수 호출 데이터셋 — **새 규칙으로 다시 생성함, 평가셋 팀 검수 전**
@@ -285,6 +287,7 @@ LED·조도 핀은 강의 `led_serial.ino`와 같게 두어 강의 코드를 그
 - **출발:** `start_server.sh`
 - **파일:** `scripts/start_server.sh`, `docs/results.md`
 - **결과:** (2모델 × 튜닝 전/후 × Q8/Q4) 정확도 + 토큰/초 + 메모리 표, **튜닝 0.6B vs 튜닝 안 한 1.7B** 비교, **Pareto 그림**으로 시연 모델 선택 (E2 우수 구간)
+- **확인:** 평가셋 짝 문항("괜찮으셔?" 상태 확인 / "괜찮대" 경보 해제) 점수를 보고, 질문을 해제로 읽으면 전언 문장을 뺌
 - **검증:** Wi-Fi 끈 상태로 채점 완주, pose 엔진과 동시에 띄웠을 때 tegrastats 메모리
 
 ### 12. 에이전트 루프 (Perceive → Plan → Act → 보고)
@@ -319,7 +322,7 @@ LED·조도 핀은 강의 `led_serial.ino`와 같게 두어 강의 코드를 그
 - 소파에 털썩 눕는 동작은 낙상과 헷갈릴 수 있음
 - `night_walk`·`fall_acked`·`fall_check`·`dark_noise`가 켠 LED는 "불 꺼" 전까지 켜져 있음
 - 웨어러블이 끊기면 ack 불가
-- 한 번 응답(ack)하면 같은 낙상에서는 경보가 다시 올라가지 않음
+- 응답(ack)한 뒤 60초 동안은 경보가 다시 올라가지 않음
 - 착용 센서 값은 한 사람 것이라, 여러 사람이 있을 때 누가 착용자인지 가리지 않음
 - 벽에 기대 주저앉은 채 IMU가 눕지 않으면 낙상이 풀릴 수 있음
 
