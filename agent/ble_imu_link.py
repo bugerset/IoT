@@ -1,0 +1,212 @@
+"""ble_imu_link.py — 조각 3: 허리 IMU(Nano 33 BLE) → 장면 필드 impact · imu_lying · ack · wearable_ok.
+
+보드는 15주차 ble_imu.ino 그대로(수정 없음): 50 ms마다 20 byte Notify(uint16 seq + int16 x 9).
+판정(ImuState)은 BLE와 분리해 두어, 녹화한 CSV나 가짜 패킷으로 보드 없이 테스트한다.
+
+  python -m agent.ble_imu_link --addr AA:BB:CC:DD:EE:FF      # 실물: 0.5초마다 상태 출력
+  python -m agent.ble_imu_link --csv imu_1279.csv            # 녹화 재생 (imu_receive.py --csv 형식)
+
+판정 (문턱값은 실측 전 초기값. 조각 3 검증에서 고친다)
+  impact     : |a| > IMPACT_G 이면 IMPACT_HOLD_S 동안 true.
+               유지 시간 > 누움 확정 시간 — 충격 직후 누움이 확정될 때까지 남아 있어야 fall_offscreen이 맞음
+  imu_lying  : 선 자세 기준 중력 방향에서 LYING_ON_DEG 넘게 벗어난 상태가 LYING_CONFIRM_S 이상 → true,
+               LYING_OFF_DEG 아래로 돌아오면 false (imu_tilt.py 방식 hysteresis).
+               허리에 차면 선 자세에서 보드가 세워져 있으므로 roll/pitch가 아니라 "기준 자세와의 각도"를 쓴다
+  ack        : 충격 후 ACK_IGNORE_S(넘어지는 동작 자체의 회전)를 지나서 |g| > ACK_DPS 흔들림이
+               ACK_SHAKES번 이상 → true. 다음 충격 때 false로 돌아감 (과제 3 흔들림 감지와 같은 방식)
+  wearable_ok: 마지막 패킷이 WEARABLE_TIMEOUT_S 이내. false면 나머지 셋도 false (스키마 규칙)
+"""
+from __future__ import annotations
+
+import argparse
+import asyncio
+import csv
+import math
+import struct
+import time
+from collections import deque
+
+# ---- 보드 프로토콜 (15주차 ble_common.py와 같음) ----
+UUID_IMU = "15a00002-b1e5-4c0d-8f3a-2026ab1e0000"
+IMU_FORMAT = "<H9h"
+
+# ---- 문턱값 (실측 전 초기값) ----
+IMPACT_G = 2.5            # BMI270 기본 범위(±4 g)라면 4 g 근처에서 잘림 → 실측으로 확인
+IMPACT_HOLD_S = 5.0
+LYING_ON_DEG = 60.0
+LYING_OFF_DEG = 40.0
+LYING_CONFIRM_S = 2.0
+ACK_DPS = 190.0           # 과제 3 내 기준값 (100 + N×10, N=9)
+ACK_IGNORE_S = 2.0
+ACK_SHAKES = 2
+WEARABLE_TIMEOUT_S = 1.0
+UPRIGHT_DEFAULT = (0.0, 0.0, 1.0)   # 기준 자세를 아직 안 쟀을 때 (보드를 평평하게 둔 상태)
+
+
+def decode_imu(data: bytes) -> tuple[int, tuple, tuple, tuple]:
+    """20 byte 패킷 → (seq, accel[g], gyro[dps], mag[uT])"""
+    seq, *v = struct.unpack(IMU_FORMAT, data)
+    return seq, tuple(x / 1000 for x in v[0:3]), tuple(x / 10 for x in v[3:6]), tuple(x / 10 for x in v[6:9])
+
+
+def _norm(v) -> float:
+    return math.sqrt(sum(x * x for x in v))
+
+
+def angle_deg(a, b) -> float:
+    """두 벡터 사이 각도(°). 길이가 0이면 0°."""
+    na, nb = _norm(a), _norm(b)
+    if na == 0 or nb == 0:
+        return 0.0
+    c = sum(x * y for x, y in zip(a, b)) / (na * nb)
+    return math.degrees(math.acos(max(-1.0, min(1.0, c))))
+
+
+class ImuState:
+    """패킷을 하나씩 넣으면(feed) 장면 필드를 계산한다(snapshot). 시간 t는 호출하는 쪽이 넘긴다."""
+
+    def __init__(self, upright=UPRIGHT_DEFAULT):
+        self.upright = tuple(upright)
+        self.last_t: float | None = None
+        self.last_seq: int | None = None
+        self.lost = 0
+        self.times: deque[float] = deque()
+        self.impact_t: float | None = None
+        self.tilted_since: float | None = None
+        self.lying = False
+        self.shakes = 0
+        self.shaking = False
+
+    def calibrate(self, accels) -> None:
+        """선 자세로 찬 상태의 가속도 평균을 기준 자세로 삼는다."""
+        accels = list(accels)
+        if accels:
+            self.upright = tuple(sum(a[i] for a in accels) / len(accels) for i in range(3))
+
+    def feed(self, seq: int, accel, gyro, t: float) -> None:
+        if self.last_seq is not None:
+            self.lost += (seq - self.last_seq - 1) % 65536     # uint16 wrap 포함
+        self.last_seq, self.last_t = seq, t
+        self.times.append(t)
+        while self.times and t - self.times[0] > 1.0:
+            self.times.popleft()
+
+        if _norm(accel) > IMPACT_G:
+            if self.impact_t is None or t - self.impact_t > IMPACT_HOLD_S:
+                self.shakes, self.shaking = 0, False           # 새 충격: ack 다시 셈
+            self.impact_t = t
+
+        tilt = angle_deg(accel, self.upright)
+        if self.lying:
+            if tilt < LYING_OFF_DEG:
+                self.lying, self.tilted_since = False, None
+        elif tilt > LYING_ON_DEG:
+            if self.tilted_since is None:
+                self.tilted_since = t
+            if t - self.tilted_since >= LYING_CONFIRM_S:
+                self.lying = True
+        else:
+            self.tilted_since = None
+
+        fast = _norm(gyro) > ACK_DPS
+        if (fast and not self.shaking and self.impact_t is not None
+                and t - self.impact_t >= ACK_IGNORE_S):
+            self.shakes += 1                                   # 기준을 새로 넘은 순간만 1회
+        self.shaking = fast
+
+    def _rate(self) -> float:
+        """최근 1초 안 패킷 간격으로 잰 수신율 [Hz]"""
+        span = self.times[-1] - self.times[0] if len(self.times) > 1 else 0.0
+        return round((len(self.times) - 1) / span, 1) if span > 0 else 0.0
+
+    def snapshot(self, t: float) -> dict:
+        ok = self.last_t is not None and t - self.last_t <= WEARABLE_TIMEOUT_S
+        impact = self.impact_t is not None and t - self.impact_t <= IMPACT_HOLD_S
+        return {
+            "impact": ok and impact,
+            "imu_lying": ok and self.lying,
+            "ack": ok and self.impact_t is not None and self.shakes >= ACK_SHAKES,
+            "wearable_ok": ok,
+            "rate_hz": self._rate() if ok else 0.0,
+            "lost": self.lost,
+        }
+
+
+def replay_csv(path: str, calib_s: float = 0.0):
+    """imu_receive.py --csv 파일을 재생한다. 처음 calib_s초로 기준 자세를 잡고 (t, snapshot)을 돌려준다."""
+    state = ImuState()
+    with open(path, newline="") as f:
+        rows = list(csv.DictReader(f))
+    t0 = float(rows[0]["t"]) if rows else 0.0
+    state.calibrate(tuple(float(r[k]) for k in ("ax", "ay", "az"))
+                    for r in rows if float(r["t"]) - t0 < calib_s)
+    for row in rows:
+        t = float(row["t"])
+        state.feed(int(row["seq"]),
+                   tuple(float(row[k]) for k in ("ax", "ay", "az")),
+                   tuple(float(row[k]) for k in ("gx", "gy", "gz")), t)
+        yield t, state.snapshot(t)
+
+
+async def run(addr: str | None, name: str | None, calib_s: float) -> None:
+    """실물 보드: 주소(없으면 이름)로만 연결, 끊기면 백오프로 재연결. 0.5초마다 상태 출력."""
+    from bleak import BleakClient, BleakScanner      # 테스트·CSV 재생에는 bleak가 필요 없게
+
+    state, backoff = ImuState(), 1.0
+    calib: list = []
+    t0 = time.monotonic()
+
+    def on_notify(_sender, data):
+        seq, accel, gyro, _ = decode_imu(bytes(data))
+        now = time.monotonic()
+        if now - t0 < calib_s:
+            calib.append(accel)
+        elif calib:
+            state.calibrate(calib)
+            calib.clear()
+            print(f"[imu] 기준 자세 {tuple(round(x, 2) for x in state.upright)}")
+        state.feed(seq, accel, gyro, now)
+
+    while True:
+        device = (await BleakScanner.find_device_by_address(addr, timeout=10.0) if addr
+                  else await BleakScanner.find_device_by_name(name, timeout=10.0))
+        if device is None:
+            print(f"[ble] 못 찾음, {backoff:.0f}초 뒤 다시")
+            print(state.snapshot(time.monotonic()))
+            await asyncio.sleep(backoff)
+            backoff = min(backoff * 2, 16.0)
+            continue
+        try:
+            async with BleakClient(device) as client:
+                await client.start_notify(UUID_IMU, on_notify)
+                print(f"[ble] 연결됨 {device.address}. 처음 {calib_s:.0f}초는 바로 선 자세로")
+                backoff = 1.0
+                while client.is_connected:
+                    await asyncio.sleep(0.5)
+                    print(state.snapshot(time.monotonic()))
+        except Exception as e:                      # 연결 실패·끊김 → 재연결
+            print(f"[ble] 끊김: {e}")
+
+
+def main() -> None:
+    p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    p.add_argument("--addr", help="보드 주소 (시연에서는 주소로만 연결)")
+    p.add_argument("--name", help="장치 이름 (예: N33-1279)")
+    p.add_argument("--csv", help="녹화 파일 재생 (imu_receive.py --csv 형식)")
+    p.add_argument("--calib", type=float, default=2.0, help="시작 후 기준 자세를 재는 시간 [s]")
+    a = p.parse_args()
+    if a.csv:
+        last = None
+        for t, snap in replay_csv(a.csv, a.calib):
+            key = (snap["impact"], snap["imu_lying"], snap["ack"])
+            if key != last:                        # 바뀐 순간만 출력
+                print(f"{t:8.2f}s {snap}")
+                last = key
+    elif a.addr or a.name:
+        asyncio.run(run(a.addr, a.name, a.calib))
+    else:
+        p.error("--addr, --name, --csv 중 하나를 지정한다")
+
+
+if __name__ == "__main__":
+    main()

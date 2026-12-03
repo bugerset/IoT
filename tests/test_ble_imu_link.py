@@ -1,0 +1,167 @@
+# 조각 3 허리 IMU 판정(agent/ble_imu_link.py)의 테스트. 보드 없이 가짜 패킷(20 Hz)으로 본다.
+# 기준 자세는 "허리에 세워 찬 보드"(중력이 -Y 방향)로 잡는다. 누우면 중력이 Z 방향으로 바뀐다.
+import struct
+
+import pytest
+
+from agent import ble_imu_link as m
+from agent.ble_imu_link import ImuState, angle_deg, decode_imu, replay_csv
+
+DT = 0.05                       # 20 Hz (ble_imu.ino 기본 주기)
+STAND = (0.0, -1.0, 0.0)        # 선 자세: 허리 벨트에 세워 찬 보드
+LIE = (0.0, 0.0, 1.0)           # 누운 자세: 기준에서 90°
+STILL = (0.0, 0.0, 0.0)
+
+
+class Feeder:
+    """seq와 시간을 이어 가며 같은 값을 n개 넣는다."""
+
+    def __init__(self, state: ImuState):
+        self.s, self.seq, self.t = state, 0, 0.0
+
+    def push(self, accel, gyro=STILL, n=1):
+        for _ in range(n):
+            self.s.feed(self.seq % 65536, accel, gyro, self.t)
+            self.seq += 1
+            self.t += DT
+        return self.s.snapshot(self.t - DT)
+
+    def secs(self, accel, s, gyro=STILL):
+        return self.push(accel, gyro, round(s / DT))
+
+
+@pytest.fixture
+def f():
+    return Feeder(ImuState(upright=STAND))
+
+
+def test_decode_matches_board_scaling():
+    pkt = struct.pack("<H9h", 7, 1000, -250, 2500, 1905, 0, -10, 320, 0, -5)
+    seq, a, g, mag = decode_imu(pkt)
+    assert seq == 7 and a == (1.0, -0.25, 2.5) and g == (190.5, 0.0, -1.0) and mag == (32.0, 0.0, -0.5)
+
+
+def test_angle_deg():
+    assert angle_deg(STAND, LIE) == pytest.approx(90)
+    assert angle_deg(STAND, STAND) == pytest.approx(0)
+    assert angle_deg((0, 0, 0), LIE) == 0.0
+
+
+def test_standing_still_is_quiet(f):
+    snap = f.secs(STAND, 3)
+    assert snap == {"impact": False, "imu_lying": False, "ack": False,
+                    "wearable_ok": True, "rate_hz": 20.0, "lost": 0}
+
+
+def test_fall_impact_still_true_when_lying_confirms(f):
+    """impact 유지 시간 > 누움 확정 시간: 누움이 확정되는 순간 impact가 남아 있어야 fall_offscreen이 맞는다."""
+    f.secs(STAND, 1)
+    snap = f.push((0.0, -2.0, 2.5))                  # 쿵: |a| ≈ 3.2 g
+    assert snap["impact"] and not snap["imu_lying"]  # 직후에는 아직 누움 미확정
+    snap = f.secs(LIE, m.LYING_CONFIRM_S - 0.5)
+    assert snap["impact"] and not snap["imu_lying"]
+    snap = f.secs(LIE, 0.6)
+    assert snap["impact"] and snap["imu_lying"]      # 둘이 동시에 true인 구간이 있다
+    snap = f.secs(LIE, m.IMPACT_HOLD_S)
+    assert not snap["impact"] and snap["imu_lying"]  # 충격 표시는 끝나도 누움은 유지
+
+
+def test_impact_without_lying_is_not_lying(f):
+    """털썩 앉기·부딪힘: 충격만 있고 눕지 않음 → normal로 갈 장면"""
+    f.secs(STAND, 1)
+    f.push((0.0, -3.0, 0.0))
+    snap = f.secs(STAND, 3)
+    assert snap["impact"] and not snap["imu_lying"]
+    snap = f.secs(STAND, m.IMPACT_HOLD_S)
+    assert not snap["impact"]
+
+
+def test_slow_lie_down_has_no_impact(f):
+    """천천히 눕기(쉬는 중): 누움만 true"""
+    f.secs(STAND, 1)
+    snap = f.secs(LIE, 3)
+    assert snap["imu_lying"] and not snap["impact"] and not snap["ack"]
+
+
+def test_short_tilt_is_not_lying(f):
+    """허리 숙이기처럼 확정 시간보다 짧게 기울면 누움이 아님"""
+    f.secs(STAND, 1)
+    f.secs(LIE, m.LYING_CONFIRM_S - 0.5)
+    snap = f.secs(STAND, 1)
+    assert not snap["imu_lying"]
+
+
+def test_lying_hysteresis(f):
+    f.secs(LIE, 3)
+    half = (0.0, -0.64, 0.77)                        # 기준에서 약 50°: 켜짐 60°와 꺼짐 40° 사이
+    assert f.secs(half, 1)["imu_lying"]
+    assert not f.secs(STAND, 0.1)["imu_lying"]
+
+
+def test_ack_ignores_fall_rotation_and_needs_two_shakes(f):
+    f.secs(STAND, 1)
+    f.push((0.0, -2.0, 2.5), gyro=(400.0, 0.0, 0.0))  # 넘어지는 회전 자체
+    f.push(LIE, gyro=(300.0, 0.0, 0.0))
+    snap = f.secs(LIE, m.ACK_IGNORE_S)
+    assert not snap["ack"]                           # 무시 구간의 회전은 응답이 아님
+    f.push(LIE, gyro=(250.0, 0.0, 0.0), n=3)         # 흔들기 1번
+    assert not f.secs(LIE, 0.3)["ack"]
+    f.push(LIE, gyro=(0.0, 250.0, 0.0), n=3)         # 흔들기 2번
+    assert f.push(LIE)["ack"]
+
+
+def test_shake_without_impact_is_not_ack(f):
+    for _ in range(3):
+        f.push(STAND, gyro=(300.0, 0.0, 0.0), n=3)
+        f.secs(STAND, 0.3)
+    assert not f.push(STAND)["ack"]
+
+
+def test_new_impact_resets_ack(f):
+    f.push((0.0, -3.0, 0.0))
+    f.secs(STAND, m.ACK_IGNORE_S)
+    for _ in range(2):
+        f.push(STAND, gyro=(300.0, 0.0, 0.0), n=3)
+        f.secs(STAND, 0.3)
+    assert f.push(STAND)["ack"]
+    f.secs(STAND, m.IMPACT_HOLD_S + 0.5)
+    assert not f.push((0.0, -3.0, 0.0))["ack"]       # 다음 낙상은 다시 응답을 받아야 함
+
+
+def test_wearable_timeout_clears_everything(f):
+    f.secs(STAND, 1)
+    f.push((0.0, -2.0, 2.5))
+    f.secs(LIE, 3)
+    snap = f.s.snapshot(f.t + m.WEARABLE_TIMEOUT_S + 0.1)
+    assert snap["wearable_ok"] is False
+    assert not (snap["impact"] or snap["imu_lying"] or snap["ack"])
+    assert snap["rate_hz"] == 0.0
+
+
+def test_lost_counts_gaps_and_wraps():
+    s = ImuState()
+    for seq in (65533, 65534, 1, 2, 5):               # 65535·0 빠짐(2개), 3·4 빠짐(2개)
+        s.feed(seq, STAND, STILL, 0.0)
+    assert s.snapshot(0.0)["lost"] == 4
+
+
+def test_calibrate_uses_mean_of_standing():
+    s = ImuState()
+    s.calibrate([(0.0, -0.98, 0.1), (0.0, -1.02, -0.1)])
+    assert s.upright == pytest.approx((0.0, -1.0, 0.0))
+
+
+def test_replay_csv(tmp_path):
+    rows = ["t,seq,ax,ay,az,gx,gy,gz,mx,my,mz"]
+    t = 0.0
+    for i in range(40):                               # 2초 선 자세 (기준 자세용)
+        rows.append(f"{t:.2f},{i},0,-1,0,0,0,0,0,0,0"); t += DT
+    rows.append(f"{t:.2f},40,0,-2,2.5,0,0,0,0,0,0"); t += DT
+    for i in range(41, 101):                          # 3초 누움
+        rows.append(f"{t:.2f},{i},0,0,1,0,0,0,0,0,0"); t += DT
+    p = tmp_path / "imu.csv"
+    p.write_text("\n".join(rows) + "\n")
+    snaps = [s for _, s in replay_csv(str(p), calib_s=2.0)]
+    assert not snaps[30]["impact"]
+    assert snaps[40]["impact"] and not snaps[40]["imu_lying"]
+    assert snaps[-1]["impact"] and snaps[-1]["imu_lying"]
