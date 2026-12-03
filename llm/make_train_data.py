@@ -70,6 +70,19 @@ STOP_ENDINGS = [
     "해제해 주세요",
 ]
 MIDDLES = ["", "", "좀 "]
+# 보호자가 "괜찮다더라" 하고 전하는 말 -> alarm_off. ("괜찮으셔?" 처럼 묻는 말은 상태 질문)
+GUARDIAN_ALARM_TEXTS = [
+    "괜찮대",
+    "엄마 괜찮대",
+    "아빠 괜찮으시대",
+    "통화해 보니 괜찮대",
+    "할머니 괜찮다고 하셔",
+    "어머니랑 연락됐어, 괜찮으시대",
+    "아버지가 그냥 앉으신 거래",
+    "내가 확인했어, 괜찮으셔",
+]
+# alarm_off 문장을 위 전언에서 뽑을 확률
+GUARDIAN_PROBABILITY = 0.2
 
 # 대상별 조각. alarm_off(경보 전부) / buzzer_off(소리만) / led_off(불만) 로 갈리는 말을 일부러 섞는다.
 # "부저만", "LED만" 처럼 한쪽만 끄라는 말이 "전부" 와 구별되어야 한다.
@@ -124,6 +137,17 @@ COMMAND_REPLIES = {
 # "지금 어때?" 류 상태 질문. 이 문장이 오면 get_scene 을 불러야 한다.
 STATUS_TEXTS = [
     "지금 어때?",
+    "엄마 지금 어때?",
+    "아빠 괜찮으셔?",
+    "어머니 지금 뭐 하셔?",
+    "아버지 별일 없으셔?",
+    "할머니 잘 계셔?",
+    "엄마 괜찮으셔?",
+    "아빠 괜찮아?",
+    "어머니 괜찮으신 거야?",
+    "할머니 괜찮으신지 봐 줘",
+    "아버지 괜찮은지 확인해 줘",
+    "엄마 괜찮으신가?",
     "지금 상황 어때?",
     "상황 알려줘",
     "현재 상태 알려 줘",
@@ -182,6 +206,7 @@ UNSUPPORTED_TEXTS = [
     "온도 몇 도야?",
     "습도 알려줘",
     "날씨 알려줘",
+    "오늘 날씨 어때?",
     "음악 틀어줘",
     "노래 불러줘",
     "전화 걸어 줘",
@@ -199,7 +224,7 @@ UNSUPPORTED_TEXTS = [
 ]
 HELLO_REPLIES = [
     "안녕하세요! 이상 상황을 지켜보고 있습니다. 필요한 게 있으면 말씀해 주세요.",
-    "안녕하세요. 저는 쓰러짐과 폭력을 지켜보는 경보 도우미입니다.",
+    "안녕하세요. 저는 어르신의 낙상을 지켜보는 돌봄 도우미입니다.",
 ]
 THANKS_REPLIES = [
     "별말씀을요. 이상이 생기면 바로 알려 드리겠습니다.",
@@ -212,7 +237,7 @@ CAPABILITY_REPLIES = [
         "경보를 끄라고 하시면 끌 수 있습니다."
     ),
     (
-        "카메라로 본 장면을 읽고 쓰러짐이나 폭력이 있으면 알림, LED, 부저로 알립니다. "
+        "카메라와 허리 센서로 장면을 읽고 낙상이 있으면 알림, LED, 부저로 알립니다. "
         "경보 해제와 상태 확인도 할 수 있습니다."
     ),
 ]
@@ -222,74 +247,60 @@ UNSUPPORTED_REPLIES = [
 ]
 
 # 이벤트가 끝난 뒤의 보고 문장 틀 (장면 규칙 id -> 문장 후보). {..} 자리는 event_report 가 장면 값으로 채운다.
-#   {lying_s}=누운 시간, {people}=사람 수, {bright}="밝은"/"어두운", {posture_ko}="서 있는"/"앉아 있는"
+#   {lying_s}=쓰러진(누운) 뒤 지난 시간, {where}=사람이 안 보이면 "카메라 밖에서 ", {bright}="밝은"/"어두운",
+#   {people_text}=보이는 사람 설명
 # 주의: 문장 내용은 규칙의 실제 호출과 맞아야 한다. (예: fall_wait 는 알림을 보내지 않았다고 적는다)
 # 키가 정책 scene_rules 의 id 와 다르면 event_report 에서 KeyError 가 난다.
 REPORTS = {
     "fall_unresponsive": [
         (
-            "{lying_s:g}초째 쓰러져 누워 있는데 소리가 없어 긴급 알림을 보내고 LED를 빠르게 깜빡이며 "
-            "사이렌을 울렸습니다."
+            "{where}쓰러진 지 {lying_s:g}초가 지나도 응답이 없어 긴급 알림을 보내고 LED를 빠르게 "
+            "깜빡이며 사이렌을 울렸습니다."
         ),
         (
-            "쓰러진 뒤 {lying_s:g}초가 지나도 반응이 없어 긴급 알림을 보내고 사이렌과 빠른 LED 점멸로 "
-            "경보했습니다."
-        ),
-        (
-            "{bright} 곳에서 {lying_s:g}초째 누운 채 소리가 없어 긴급 알림과 함께 LED 빠른 점멸과 "
+            "{where}쓰러지고 {lying_s:g}초 동안 흔들어 응답하지 않아 긴급 알림과 함께 LED 빠른 점멸과 "
             "사이렌을 켰습니다."
         ),
+        "{where}낙상 후 {lying_s:g}초째 응답이 없어 긴급 알림, 빠른 LED 점멸, 사이렌으로 경보했습니다.",
     ],
-    "violence": [
+    "fall_acked": [
         (
-            "{bright} 곳에서 주먹 휘두름과 큰 소리가 함께 감지되어 긴급 알림을 보내고 사이렌을 "
-            "울렸습니다."
+            "{where}쓰러졌지만 착용자가 흔들어 괜찮다고 응답해 알림을 보내고 LED는 켠 채 부저를 "
+            "껐습니다."
         ),
-        (
-            "{people}명이 보이는 곳에서 주먹질과 큰 소리가 함께 감지되어 긴급 알림을 보내고 LED를 "
-            "빠르게 깜빡이며 사이렌을 울렸습니다."
-        ),
-        "폭력으로 판단해 긴급 알림을 보냈고 LED 빠른 점멸과 사이렌을 켰습니다.",
+        "{where}낙상 후 {lying_s:g}초에 응답이 확인되어 응답 알림을 보내고 LED를 켜고 부저를 껐습니다.",
+        "{where}넘어지신 뒤 괜찮다는 응답이 와서 알림을 보냈고 부저는 끄고 불은 켰습니다.",
     ],
     "fall_check": [
         (
-            "쓰러진 뒤 {lying_s:g}초째 누워 있어 괜찮은지 확인 알림을 보내고 LED를 켜고 부저를 짧게 "
+            "{where}쓰러진 지 {lying_s:g}초가 지나 괜찮은지 확인 알림을 보내고 LED를 켜고 부저를 짧게 "
             "울렸습니다."
         ),
-        (
-            "{bright} 곳에서 쓰러진 사람이 {lying_s:g}초째 누워 있어 확인 알림을 보내고 LED와 짧은 "
-            "부저로 알렸습니다."
-        ),
-        "쓰러짐 후 {lying_s:g}초가 지나 확인 알림을 보내고 LED를 켰으며 부저를 한 번 울렸습니다.",
+        "{where}낙상 후 {lying_s:g}초라 확인 알림을 보내고 LED와 짧은 부저로 알렸습니다.",
+        "{where}쓰러짐 후 {lying_s:g}초가 지나 확인 알림을 보내고 LED를 켰으며 부저를 한 번 울렸습니다.",
     ],
-    "possible_violence": [
+    "fall_wait": [
         (
-            "소리는 없지만 주먹질이 확실하게 감지되어 폭력 가능성 알림을 보내고 LED를 천천히 "
-            "깜빡였습니다."
+            "{where}방금 쓰러진 것으로 보이지만 {lying_s:g}초밖에 되지 않아 아직 지켜보는 중입니다. "
+            "알림은 보내지 않았습니다."
         ),
-        (
-            "{people}명이 보이는 곳에서 주먹질이 확실히 보여 폭력 가능성 알림을 보내고 LED를 천천히 "
-            "깜빡이게 했습니다. 부저는 울리지 않았습니다."
-        ),
-        "큰 소리는 없었지만 주먹 휘두름이 확실해 폭력 가능성을 알리고 LED를 느리게 깜빡였습니다.",
+        "{where}쓰러진 지 얼마 안 돼 {lying_s:g}초째 상태를 보고 있습니다. 아직 경보를 울리지 않았습니다.",
+        "{where}쓰러짐이 감지됐지만 {lying_s:g}초라 조금 더 지켜보겠습니다. 알림과 부저는 쓰지 않았습니다.",
     ],
     "fall_recovered": [
-        "쓰러졌던 사람이 다시 {posture_ko} 것을 확인해 회복 알림을 보냈습니다.",
-        "쓰러졌다가 일어난 것으로 보여 일어났다는 알림을 보냈습니다.",
-        "{people}명이 보이고 쓰러졌던 사람이 {posture_ko} 상태라 회복 알림만 보냈습니다.",
+        "{where}쓰러졌던 분이 다시 일어난 것을 확인해 회복 알림을 보냈습니다.",
+        "{where}쓰러졌다가 일어나신 것으로 보여 일어났다는 알림을 보냈습니다.",
+        "{where}낙상 상태가 풀려 회복 알림만 보냈습니다.",
     ],
     "dark_noise": [
         "어두운 곳에서 큰 소리가 나 알림을 보내고 LED를 켰습니다.",
         "조도가 낮은 상태에서 큰 소리가 감지되어 알림을 보내고 불을 켰습니다.",
         "깜깜한 곳에서 큰 소리가 나서 알림을 보내고 LED를 켰습니다.",
     ],
-    "fall_wait": [
-        (
-            "방금 쓰러진 것으로 보이지만 누운 지 {lying_s:g}초밖에 되지 않아 아직 지켜보는 중입니다. "
-            "알림은 보내지 않았습니다."
-        ),
-        "쓰러진 지 얼마 안 돼 {lying_s:g}초째 상태를 보고 있습니다. 아직 경보를 울리지 않았습니다.",
-        "쓰러짐이 감지됐지만 {lying_s:g}초라 조금 더 지켜보겠습니다. 알림과 부저는 쓰지 않았습니다.",
+    "night_walk": [
+        "어두운데 서서 움직이셔서 넘어지지 않도록 LED를 켰습니다. 알림은 보내지 않았습니다.",
+        "밤에 일어나 계신 것이 보여 무드등을 켰습니다.",
+        "주변이 어두워 발밑이 보이도록 불을 켰습니다. 알림과 부저는 쓰지 않았습니다.",
     ],
     "normal": [
         "특별한 이상은 없습니다. {people_text} {bright} 곳이라 경보 없이 계속 지켜보겠습니다.",
@@ -297,6 +308,8 @@ REPORTS = {
         "이상 징후가 없어 아무 조치도 하지 않았습니다. 현재 {bright} 편입니다.",
     ],
 }
+# 착용 센서가 끊긴 장면이면 이벤트 보고 끝에 붙임
+WEARABLE_LOST_TEXT = "웨어러블 연결은 끊긴 상태입니다."
 
 # 상태 보고의 조도 문장 후보. {light}=조도 숫자, {bright_state}="밝습니다"/"어둡습니다"
 STATUS_LIGHT_TEXTS = ["주변은 {bright_state}.", "조도는 {light}이고 주변은 {bright_state}."]
@@ -364,20 +377,33 @@ def scene_key(scene: Json) -> str:
 
 # [장면 만들기] 장면 하나를 무작위로 만든다. 결과는 항상 tools.check_policy.valid_scene 을 통과해야 한다.
 #   - fall_state 를 먼저 정하고 거기에 맞춰 people·posture 를 고른다 (모순 방지.
-#     예: recovered 면 standing/sitting, fallen 이고 사람이 있으면 lying)
-#   - lying_s 는 누운 시간 구간 3개(문턱 미만 / short~long / long 이상)를 골고루 뽑는다. (문턱값은 정책에서 읽음)
+#     예: recovered 면 standing/sitting 또는 사람 없음, fallen 이고 사람이 있으면 대개 lying)
+#   - lying_s 는 누운(fallen 이면 쓰러진 뒤) 시간 구간 3개(문턱 미만 / short~long / long 이상)를
+#     골고루 뽑는다. (문턱값은 정책에서 읽음)
 #   - confident, lying_level, is_dark 는 코드가 문턱값으로 계산해서 넣는 필드라 직접 정하지 않는다.
-# 규칙이 읽지 않는 필드(people, conf, duration_s, posture, lying_s, light)도 유효한 범위에서 무작위로 섞는다.
-# 이유: 규칙에 필요한 필드만 고정된 장면만 보면, 모델이 "people=2 면 폭력" 같은 엉뚱한 지름길을 배울 수 있다.
+# 규칙이 읽지 않는 필드(people, action, conf, duration_s, lying_s, light, impact, imu_lying, wearable_ok)도
+# 유효한 범위에서 무작위로 섞는다.
+# 이유: 규칙에 필요한 필드만 고정된 장면만 보면, 모델이 "impact=true 면 낙상" 같은 엉뚱한 지름길을 배울 수 있다.
 def random_scene(rng: random.Random, policy: Json) -> Json:
     t = policy["scene_thresholds"]
-    fall_state = rng.choices(["none", "fallen", "recovered"], [4, 3.5, 2.5])[0]
+    fall_state = rng.choices(["none", "fallen", "recovered"], [4, 4.5, 2])[0]
+    # 착용 센서: 20%는 끊김(impact, imu_lying 은 False). 누움은 fallen 일 때 더 자주
+    wearable_ok = rng.random() < 0.8
+    impact = wearable_ok and rng.random() < 0.3
+    imu_lying = wearable_ok and rng.random() < (0.7 if fall_state == "fallen" else 0.15)
     if fall_state == "recovered":
-        people = rng.choice([1, 1, 2, 3])
-        posture = rng.choice(["standing", "sitting"])
+        people = rng.choice([0, 1, 1, 1, 2, 3])
+        posture = rng.choice(["standing", "sitting"]) if people else "none"
+        # 카메라 밖에서 일어난 것으로 치려면 착용 센서가 누움이 아니어야 함
+        imu_lying = imu_lying and people > 0
     elif fall_state == "fallen":
         people = rng.choice([0, 1, 1, 1, 2, 3])
         posture = "lying" if people else "none"
+        # 카메라 밖 낙상은 연결돼 있으면 누움. 가끔(10%) 센서는 누움인데 카메라엔 서/앉은 사람(방문자)
+        if not people:
+            imu_lying = wearable_ok
+        elif imu_lying and rng.random() < 0.1:
+            posture = rng.choice(["standing", "sitting"])
     else:
         people = rng.choice([0, 1, 1, 1, 2, 2, 3])
         posture = rng.choice(["standing", "standing", "sitting", "lying"]) if people else "none"
@@ -391,11 +417,12 @@ def random_scene(rng: random.Random, policy: Json) -> Json:
             ]
         )
         lying_s = round(rng.uniform(low, high), 1)
+    lying_level = _lying_level(lying_s, t)
+    # 흔들어 응답은 쓰러지고 short 이상 지난 장면에만 (끊긴 뒤에도 남을 수 있어 wearable_ok 와 무관)
+    ack = fall_state == "fallen" and lying_level != "none" and rng.random() < 0.35
     action, duration_s = "normal", 0.0
-    if people:
-        action = rng.choices(["normal", "fall", "punch"], [4, 2, 4])[0]
-        if action != "normal":
-            duration_s = round(rng.uniform(0.2, 6), 1)
+    if people and rng.random() < 0.3:
+        action, duration_s = "fall", round(rng.uniform(0.2, 6), 1)
     conf = round(rng.random(), 2)
     if rng.random() < 0.4:
         light = rng.randint(0, t["dark_below"] - 1)
@@ -409,11 +436,15 @@ def random_scene(rng: random.Random, policy: Json) -> Json:
         "duration_s": duration_s,
         "posture": posture,
         "lying_s": lying_s,
-        "lying_level": _lying_level(lying_s, t),
+        "lying_level": lying_level,
         "fall_state": fall_state,
         "light": light,
         "is_dark": light < t["dark_below"],
         "loud": rng.random() < 0.4,
+        "impact": impact,
+        "imu_lying": imu_lying,
+        "wearable_ok": wearable_ok,
+        "ack": ack,
     }
 
 
@@ -446,28 +477,29 @@ def event_report(rng: random.Random, rule_id: str, scene: Json) -> str:
     people = scene["people"]
     fields = {
         "lying_s": scene["lying_s"],
-        "people": people,
+        "where": "" if people else "카메라 밖에서 ",
         "bright": "어두운" if scene["is_dark"] else "밝은",
-        "posture_ko": "서 있는" if scene["posture"] == "standing" else "앉아 있는",
         "people_text": f"사람 {people}명이 보이는" if people else "사람이 보이지 않는",
     }
-    return rng.choice(REPORTS[rule_id]).format(**fields)
+    report = rng.choice(REPORTS[rule_id]).format(**fields)
+    return report if scene["wearable_ok"] else f"{report} {WEARABLE_LOST_TEXT}"
 
 
 # 상태 질문의 답: 장면에서 읽히는 사실만 문장으로 이어 붙인다. (없는 사실은 말하지 않음)
-# 예: "사람 2명이 보입니다. 주먹을 휘두르는 동작이 감지되었습니다. 조도는 800이고 주변은 밝습니다. 조용합니다."
+# 예: "사람 2명이 보입니다. 넘어지는 동작이 감지되었습니다. 조도는 800이고 주변은 밝습니다. 조용합니다."
 def status_report(rng: random.Random, scene: Json) -> str:
     sentences = [
         "사람이 보이지 않습니다."
         if scene["people"] == 0
         else f"사람 {scene['people']}명이 보입니다."
     ]
-    if scene["action"] == "punch":
-        sentences.append("주먹을 휘두르는 동작이 감지되었습니다.")
-    elif scene["action"] == "fall":
-        sentences.append("쓰러지는 동작이 감지되었습니다.")
+    if scene["action"] == "fall":
+        sentences.append("넘어지는 동작이 감지되었습니다.")
     if scene["fall_state"] == "fallen":
-        sentences.append(f"쓰러진 뒤 {scene['lying_s']:g}초째 누워 있습니다.")
+        where = "" if scene["people"] else "카메라 밖에서 "
+        sentences.append(f"{where}쓰러진 지 {scene['lying_s']:g}초 지났습니다.")
+        if scene["ack"]:
+            sentences.append("착용자가 괜찮다고 응답했습니다.")
     elif scene["fall_state"] == "recovered":
         sentences.append("쓰러졌던 사람이 일어났습니다.")
     elif scene["posture"] == "lying":
@@ -478,6 +510,12 @@ def status_report(rng: random.Random, scene: Json) -> str:
         )
     )
     sentences.append("큰 소리가 있었습니다." if scene["loud"] else "조용합니다.")
+    if not scene["wearable_ok"]:
+        sentences.append("웨어러블 연결이 끊겼습니다.")
+    elif scene["impact"]:
+        sentences.append("허리 센서에 충격이 있었습니다.")
+    elif scene["imu_lying"]:
+        sentences.append("허리 센서는 누운 자세입니다.")
     if rng.random() < 0.3:
         sentences[0] = "지금은 " + sentences[0]
     return " ".join(sentences)
@@ -502,6 +540,8 @@ def command_text(rng: random.Random, policy: Json, command_id: str) -> str:
     if rng.random() < EXAMPLE_PROBABILITY:
         examples = next(c["examples"] for c in policy["commands"] if c["id"] == command_id)
         return rng.choice(examples)
+    if command_id == "alarm_off" and rng.random() < GUARDIAN_PROBABILITY:
+        return rng.choice(GUARDIAN_ALARM_TEXTS)
     if command_id == "alarm_off":
         prefix, target = rng.choice(ALARM_PREFIXES), rng.choice(ALARM_TARGETS)
         ending = rng.choice(OFF_ENDINGS + STOP_ENDINGS)

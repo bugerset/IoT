@@ -9,7 +9,7 @@ Jetson Orin Nano 한 대에서 CSI 카메라와 허리 IMU로 어르신의 낙�
 - [ ] Jetson 모델 / JetPack 버전: Jetson Orin Nano 8GB / JetPack 6.x 기준 (Ubuntu 22.04, Python 3.10 이상 필요). 정확한 버전은 조각 0에서 작성
 - [ ] LLM 오케스트레이터와 전문가 모델(딥러닝) 역할 (조각 15에서 작성)
 - [ ] LLM에 제공하는 함수(도구) 목록 (`tools/schema.json`)
-  - `get_scene`: 지금 장면(사람 수, 동작, 자세, 누운 단계, 쓰러짐 상태, 밝기, 소리)을 읽습니다. (주제 변경으로 장면 필드는 다음 PR에서 바뀝니다)
+  - `get_scene`: 지금 장면(사람 수, 동작, 자세, 누운 단계, 낙상 상태, 밝기, 소리, 허리 센서의 충격·누움·연결, 흔들어 응답)을 읽습니다.
   - `notify`: 휴대폰으로 알림을 보냅니다. 알림 수준과 문장은 사유에 따라 장치가 정합니다.
   - `set_led`: LED 모드를 바꿉니다 (`off`, `on`, `blink_slow`, `blink_fast`).
   - `sound_buzzer`: 부저를 울립니다 (`off`, `short`, `siren`).

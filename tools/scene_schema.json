@@ -3,7 +3,7 @@
   "type": "object",
   "properties": {
     "people": {"type": "integer", "minimum": 0},
-    "action": {"type": "string", "enum": ["normal", "fall", "punch"]},
+    "action": {"type": "string", "enum": ["normal", "fall"]},
     "conf": {"type": "number", "minimum": 0, "maximum": 1},
     "confident": {"type": "boolean"},
     "duration_s": {"type": "number", "minimum": 0},
@@ -13,8 +13,12 @@
     "fall_state": {"type": "string", "enum": ["none", "fallen", "recovered"]},
     "light": {"type": "integer", "minimum": 0, "maximum": 1023},
     "is_dark": {"type": "boolean"},
-    "loud": {"type": "boolean"}
+    "loud": {"type": "boolean"},
+    "impact": {"type": "boolean"},
+    "imu_lying": {"type": "boolean"},
+    "wearable_ok": {"type": "boolean"},
+    "ack": {"type": "boolean"}
   },
-  "required": ["people", "action", "conf", "confident", "duration_s", "posture", "lying_s", "lying_level", "fall_state", "light", "is_dark", "loud"],
+  "required": ["people", "action", "conf", "confident", "duration_s", "posture", "lying_s", "lying_level", "fall_state", "light", "is_dark", "loud", "impact", "imu_lying", "wearable_ok", "ack"],
   "additionalProperties": false
 }

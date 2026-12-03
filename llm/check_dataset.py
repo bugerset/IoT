@@ -95,7 +95,8 @@ def check_call(call: Json, params: dict[str, Json]) -> list[str]:
 
 # 도구 결과가 맞는지 -> 오류 문장 목록.
 #   get_scene: 장면이 스키마와 일관성(valid_scene)을 통과하는지
-#   나머지: 생성기의 tool_result 로 다시 계산한 값과 같은지 (예: notify violence 의 level 은 emergency)
+#   나머지: 생성기의 tool_result 로 다시 계산한 값과 같은지
+#     (예: notify fall_unresponsive 의 level 은 emergency)
 def check_result(call: Json, result: Json, scene_schema: Json, policy: Json) -> list[str]:
     if call["name"] == "get_scene":
         return [
@@ -181,7 +182,7 @@ def parse_conversation(
 # tools.check_policy.consistent_prefix 와 같은 생각이지만, 후보 목록을 직접 받는다.
 #   마지막이 호출이면: 그 호출까지가 어느 후보의 앞부분이어야 한다. (아직 다음 단계가 남아 있어도 됨)
 #   마지막이 문장이면: 호출 전체가 후보와 정확히 같아야 한다. (호출이 모자라거나 남으면 오류)
-# 예: violence 장면에서 [get_scene, notify(violence)] 는 OK, [get_scene, notify(fall_check)] 는 오류
+# 예: fall_check 장면에서 [get_scene, notify(fall_check)] 는 OK, [get_scene, notify(dark_noise)] 는 오류
 def progress_errors(conv: Conversation, candidates: list[list[Json]]) -> list[str]:
     if conv.final_call is not None:
         so_far = [*conv.calls, conv.final_call]

@@ -45,7 +45,7 @@ def in_root(monkeypatch: pytest.MonkeyPatch) -> None:
 # [응답 만들기]
 # 서버가 돌려줄 응답 본문(choices[0].message 가 들어 있는 모양)을 만든다.
 # calls 는 [(함수 이름, 인자)] 목록. 인자가 dict 면 JSON 문자열로 바꿔 넣고(OpenAI 형식), 문자열이면 그대로 둔다.
-# 예: message(calls=[("notify", {"reason": "violence"})]) -> 호출 한 개짜리 응답
+# 예: message(calls=[("notify", {"reason": "fall_check"})]) -> 호출 한 개짜리 응답
 #     message("네", usage={"completion_tokens": 30}) -> 문장 응답 + 본문에 usage 추가 (extra 는 본문 맨 위에 붙음)
 def message(content: str = "", calls: list[tuple[str, Any]] | None = None, **extra: Any) -> Json:
     msg: Json = {"role": "assistant", "content": content}
@@ -181,7 +181,7 @@ def test_oracle_server_gets_everything_right(tmp_path: Path) -> None:
     with serving(respond_with(oracle)) as server:
         code, report = run(tmp_path, server.url, EVAL_ITEMS)
     assert code == 0
-    assert report["n"] == 60
+    assert report["n"] == 72
     assert report["next"]["accuracy"] == 1.0
     assert report["full"]["accuracy"] == 1.0
     assert report["combo_accuracy"] == 1.0
@@ -189,13 +189,13 @@ def test_oracle_server_gets_everything_right(tmp_path: Path) -> None:
     assert all(not r["full"]["hit_max_steps"] for r in report["items"])
 
 
-# 문장으로만 답하는 서버: 호출이 필요 없는 18문항만 ok, 나머지 42문항은 no_call
+# 문장으로만 답하는 서버: 호출이 필요 없는 19문항만 ok, 나머지 53문항은 no_call
 def test_server_that_never_calls(tmp_path: Path) -> None:
     with serving(respond_with(lambda body: message("모르겠습니다."))) as server:
         code, report = run(tmp_path, server.url, EVAL_ITEMS)
     assert code == 0
-    assert report["next"]["counts"] == {"ok": 18, "no_call": 42}
-    assert report["next"]["accuracy"] == 18 / 60
+    assert report["next"]["counts"] == {"ok": 19, "no_call": 53}
+    assert report["next"]["accuracy"] == 19 / 72
     assert report["no_call_accuracy"] == 1.0
     assert all(r["next"]["verdict"] == "ok" for r in report["items"] if r["expect"] == [])
     assert all(r["next"]["content"] == "모르겠습니다." for r in report["items"])
@@ -210,9 +210,13 @@ def test_server_that_never_calls(tmp_path: Path) -> None:
         # 도구는 맞는데 reason 이 다르다
         (pick("event", 3), message(calls=[("notify", {"reason": "dark_noise"})]), "wrong_args"),
         # 호출이 필요 없는 문항인데 불렀다
-        (pick("no_tool", 0), message(calls=[("notify", {"reason": "violence"})]), "unwanted_call"),
-        # 인자가 깨진 JSON ('{"reason": "vio') 이면 인자를 못 읽은 것으로 보고 wrong_args
-        (pick("event", 3), message(calls=[("notify", '{"reason": "vio')]), "wrong_args"),
+        (
+            pick("no_tool", 0),
+            message(calls=[("notify", {"reason": "fall_check"})]),
+            "unwanted_call",
+        ),
+        # 인자가 깨진 JSON ('{"reason": "fal') 이면 인자를 못 읽은 것으로 보고 wrong_args
+        (pick("event", 3), message(calls=[("notify", '{"reason": "fal')]), "wrong_args"),
         # 상태 확인 문항은 get_scene 호출이 정답
         (pick("status", 1), message(calls=[("get_scene", {})]), "ok"),
     ],
@@ -225,7 +229,7 @@ def test_verdicts(tmp_path: Path, item: Json, answer: Json, verdict: str) -> Non
     assert report["next"]["counts"] == {verdict: 1}
 
 
-# 인자를 대소문자와 앞뒤 공백만 바꿔 보내도 정답 (예: "violence" -> " VIOLENCE ")
+# 인자를 대소문자와 앞뒤 공백만 바꿔 보내도 정답 (예: "dark_noise" -> " DARK_NOISE ")
 def test_case_and_spacing_do_not_matter(tmp_path: Path) -> None:
     # 오라클의 정답 호출에서 인자 값을 모두 대문자 + 앞뒤 공백으로 바꾼다
     def messy(body: Json) -> Json:
@@ -248,9 +252,9 @@ def test_numeric_strings_equal_numbers(tmp_path: Path) -> None:
         "id": "n-1",
         "kind": "command",
         "messages": [{"role": "user", "content": "x"}],
-        "expect": [{"name": "notify", "arguments": {"reason": "violence", "level": 3}}],
+        "expect": [{"name": "notify", "arguments": {"reason": "dark_noise", "level": 3}}],
     }
-    answer = message(calls=[("notify", {"reason": "violence", "level": "3"})])
+    answer = message(calls=[("notify", {"reason": "dark_noise", "level": "3"})])
     with serving(respond_with(lambda body: answer)) as server:
         _, report = run(tmp_path, server.url, [item], "--max-steps", "1")
     assert report["items"][0]["next"]["verdict"] == "ok"
@@ -273,7 +277,7 @@ def test_only_first_call_then_stop(tmp_path: Path) -> None:
 # 서버가 호출만 끝없이 하면 --max-steps 번째 요청에서 멈춘다 (서버가 받은 요청 수 == 4)
 def test_endless_calls_stop_at_max_steps(tmp_path: Path) -> None:
     item = pick("event", 3)
-    answer = message(calls=[("notify", {"reason": "violence"})])
+    answer = message(calls=[("notify", {"reason": "fall_check"})])
     with serving(respond_with(lambda body: answer)) as server:
         _, report = run(tmp_path, server.url, [item], "--max-steps", "4")
         assert len(server.bodies) == 4
@@ -315,7 +319,7 @@ def test_unknown_function_gets_error_result(tmp_path: Path) -> None:
     assert json.loads(server.bodies[1]["messages"][-1]["content"])["ok"] is False
 
 
-# 올바른 호출의 결과는 정책대로: notify violence -> level emergency, 사이렌 -> pattern siren
+# 올바른 호출의 결과는 정책대로: notify fall_unresponsive -> level emergency, 사이렌 -> pattern siren
 def test_tool_results_follow_policy(tmp_path: Path) -> None:
     with serving(respond_with(oracle)) as server:
         run(tmp_path, server.url, [pick("event", 3)])

@@ -6,14 +6,12 @@
     "dark_below": 300,
     "lying_short_s": 3,
     "lying_long_s": 10,
-    "lost_person_hold_s": 5,
     "recovered_hold_s": 10
   },
   "notify_levels": {
-    "violence": "emergency",
     "fall_unresponsive": "emergency",
     "fall_check": "warning",
-    "possible_violence": "warning",
+    "fall_acked": "info",
     "fall_recovered": "info",
     "dark_noise": "info",
     "alarm_cleared": "info"
@@ -21,23 +19,23 @@
   "scene_rules": [
     {
       "id": "fall_unresponsive",
-      "when": {"fall_state": "fallen", "lying_level": "long", "loud": false},
+      "when": {"fall_state": "fallen", "lying_level": "long", "ack": false},
       "calls": [
         {"name": "notify", "arguments": {"reason": "fall_unresponsive"}},
         {"name": "set_led", "arguments": {"mode": "blink_fast"}},
         {"name": "sound_buzzer", "arguments": {"pattern": "siren"}}
       ],
-      "why": "쓰러져 오래 누워 있는데 소리가 없으면 반응이 없는 것이므로 가장 위급하게 다룹니다."
+      "why": "쓰러지고 10초가 지나도 흔들어 응답하지 않으면 가장 위급하게 다룹니다."
     },
     {
-      "id": "violence",
-      "when": {"action": "punch", "loud": true},
+      "id": "fall_acked",
+      "when": {"fall_state": "fallen", "ack": true},
       "calls": [
-        {"name": "notify", "arguments": {"reason": "violence"}},
-        {"name": "set_led", "arguments": {"mode": "blink_fast"}},
-        {"name": "sound_buzzer", "arguments": {"pattern": "siren"}}
+        {"name": "notify", "arguments": {"reason": "fall_acked"}},
+        {"name": "set_led", "arguments": {"mode": "on"}},
+        {"name": "sound_buzzer", "arguments": {"pattern": "off"}}
       ],
-      "why": "주먹질 동작에 큰 소리까지 겹치면 폭력으로 봅니다."
+      "why": "착용자가 흔들어 괜찮다고 응답하면 부저를 끄고 불은 켠 채 알립니다."
     },
     {
       "id": "fall_check",
@@ -47,22 +45,13 @@
         {"name": "set_led", "arguments": {"mode": "on"}},
         {"name": "sound_buzzer", "arguments": {"pattern": "short"}}
       ],
-      "why": "쓰러진 뒤 일정 시간 누워 있으면 괜찮은지 확인을 요청합니다."
+      "why": "쓰러진 뒤 일정 시간이 지나면 괜찮은지 확인을 요청합니다."
     },
     {
       "id": "fall_wait",
       "when": {"fall_state": "fallen"},
       "calls": [],
       "why": "쓰러진 직후 3초 미만에는 아직 아무것도 하지 않고, 다른 규칙(dark_noise 등)으로 새지 않게 막습니다."
-    },
-    {
-      "id": "possible_violence",
-      "when": {"action": "punch", "confident": true},
-      "calls": [
-        {"name": "notify", "arguments": {"reason": "possible_violence"}},
-        {"name": "set_led", "arguments": {"mode": "blink_slow"}}
-      ],
-      "why": "소리는 없지만 주먹질 확신이 높으면 폭력 가능성으로 알립니다."
     },
     {
       "id": "fall_recovered",
@@ -80,6 +69,14 @@
         {"name": "set_led", "arguments": {"mode": "on"}}
       ],
       "why": "어두운데 큰 소리가 나면 알리고 불을 켭니다."
+    },
+    {
+      "id": "night_walk",
+      "when": {"is_dark": true, "posture": "standing"},
+      "calls": [
+        {"name": "set_led", "arguments": {"mode": "on"}}
+      ],
+      "why": "어두운데 서서 움직이면 넘어지지 않도록 무드등을 켭니다."
     },
     {
       "id": "normal",
