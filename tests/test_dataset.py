@@ -29,21 +29,25 @@ TOOLS, SCENE_SCHEMA, POLICY = load_all(ROOT)
 
 EVENT_USER = "[이벤트] 이상 감지"
 
-# [테스트 장면] 값을 리터럴로 적어 둔다. (violence 규칙: action=punch, loud=true)
+# [테스트 장면] 값을 리터럴로 적어 둔다. (fall_unresponsive 규칙: fallen, long, ack=false)
 # RECOVERED_SCENE 은 fall_recovered 규칙, NORMAL_SCENE 은 어느 규칙에도 안 걸리는 normal 규칙.
-VIOLENCE_SCENE: Json = {
+ALARM_SCENE: Json = {
     "people": 2,
-    "action": "punch",
+    "action": "fall",
     "conf": 0.9,
     "confident": True,
     "duration_s": 1.5,
-    "posture": "standing",
-    "lying_s": 0.0,
-    "lying_level": "none",
-    "fall_state": "none",
+    "posture": "lying",
+    "lying_s": 12.0,
+    "lying_level": "long",
+    "fall_state": "fallen",
     "light": 800,
     "is_dark": False,
     "loud": True,
+    "impact": True,
+    "imu_lying": True,
+    "wearable_ok": True,
+    "ack": False,
 }
 RECOVERED_SCENE: Json = {
     "people": 1,
@@ -58,12 +62,16 @@ RECOVERED_SCENE: Json = {
     "light": 800,
     "is_dark": False,
     "loud": False,
+    "impact": False,
+    "imu_lying": False,
+    "wearable_ok": True,
+    "ack": False,
 }
 NORMAL_SCENE: Json = {**RECOVERED_SCENE, "fall_state": "none"}
 
-# violence 규칙의 정답 호출 전체 (get_scene 제외). eval 문항의 expect 에 쓴다.
-VIOLENCE_CALLS = [
-    {"name": "notify", "arguments": {"reason": "violence"}},
+# fall_unresponsive 규칙의 정답 호출 전체 (get_scene 제외). eval 문항의 expect 에 쓴다.
+ALARM_CALLS = [
+    {"name": "notify", "arguments": {"reason": "fall_unresponsive"}},
     {"name": "set_led", "arguments": {"mode": "blink_fast"}},
     {"name": "sound_buzzer", "arguments": {"pattern": "siren"}},
 ]
@@ -105,17 +113,17 @@ def train_row(*messages: Json) -> Json:
     return {"messages": [system(), *messages]}
 
 
-# violence 이벤트의 시작 부분: user -> get_scene 호출 -> 장면 결과. 뒤에 이어 붙여 행을 만든다.
-def violence_head() -> list[Json]:
-    return [user(EVENT_USER), call("get_scene"), tool("get_scene", VIOLENCE_SCENE)]
+# fall_unresponsive 이벤트의 시작 부분: user -> get_scene 호출 -> 장면 결과. 뒤에 이어 붙여 행을 만든다.
+def alarm_head() -> list[Json]:
+    return [user(EVENT_USER), call("get_scene"), tool("get_scene", ALARM_SCENE)]
 
 
 # 정상 train 행 3개: 이벤트(notify 결과를 보고 set_led 를 부르는 단계에서 끝), 명령(불 꺼), 말로만 답.
 def good_rows() -> list[Json]:
     return [
         train_row(
-            *violence_head(),
-            call("notify", reason="violence"),
+            *alarm_head(),
+            call("notify", reason="fall_unresponsive"),
             tool("notify", {"ok": True, "level": "emergency"}),
             call("set_led", mode="blink_fast"),
         ),
@@ -124,19 +132,19 @@ def good_rows() -> list[Json]:
     ]
 
 
-# 정상 eval 문항 4개 (종류별 하나). 이벤트 문항의 장면은 people=3 으로, VIOLENCE_SCENE(people=2)과 다르다.
+# 정상 eval 문항 4개 (종류별 하나). 이벤트 문항의 장면은 people=3 으로, ALARM_SCENE(people=2)과 다르다.
 # -> good_rows 의 이벤트와는 겹치지 않지만, people=3 장면을 쓰는 broken_eval_scene 은 겹친다.
 def eval_rows() -> list[Json]:
     return [
         {
-            "id": "ev-violence-01",
+            "id": "ev-fall_unresponsive-01",
             "kind": "event",
             "messages": [
                 user(EVENT_USER),
                 call("get_scene"),
-                tool("get_scene", {**VIOLENCE_SCENE, "people": 3}),
+                tool("get_scene", {**ALARM_SCENE, "people": 3}),
             ],
-            "expect": VIOLENCE_CALLS,
+            "expect": ALARM_CALLS,
         },
         {
             "id": "cmd-led-01",
@@ -207,11 +215,11 @@ def read_rows(path: Path) -> list[Json]:
 
 
 # [프롬프트] 프롬프트의 규칙 목록은 alarm_policy.json 을 손으로 옮긴 것이라, 어긋나지 않는지 테스트가 지킨다.
-# 여기는 notify 사유 7개, 도구 이름, 호출 인자 값(예: blink_fast, siren)이 프롬프트에 모두 나오는지 본다.
-# len == 7 은 사유가 늘거나 줄면 이 테스트가 실패해서 프롬프트도 같이 고치도록 알리는 장치.
+# 여기는 notify 사유 6개, 도구 이름, 호출 인자 값(예: blink_fast, siren)이 프롬프트에 모두 나오는지 본다.
+# len == 6 은 사유가 늘거나 줄면 이 테스트가 실패해서 프롬프트도 같이 고치도록 알리는 장치.
 def test_system_prompt_names_every_reason_and_argument() -> None:
     reasons = POLICY["notify_levels"]
-    assert len(reasons) == 7
+    assert len(reasons) == 6
     for reason in reasons:
         assert reason in SYSTEM_PROMPT
     for tool_def in TOOLS:
@@ -337,6 +345,23 @@ def test_event_row_ending_in_a_sentence_has_every_call_done(
     assert checked > 50
 
 
+# 낙상 보고의 "카메라 밖"은 사람이 안 보일 때만. 두 경우가 다 나왔는지도 확인(seen)
+def test_fall_report_says_off_camera_only_when_nobody_is_seen(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    out, _ = run_make(tmp_path, capsys, n=800)
+    seen = set()
+    for row in read_rows(out):
+        if kind_of(row) != "event" or row["messages"][-1].get("tool_calls"):
+            continue
+        scene = json.loads(row["messages"][3]["content"])
+        if match_rule(scene, POLICY)["id"].startswith("fall_"):
+            off_camera = scene["people"] == 0
+            assert ("카메라 밖" in row["messages"][-1]["content"]) is off_camera
+            seen.add(off_camera)
+    assert seen == {True, False}
+
+
 # [검사기] 정상 행은 통과한다. 아래 broken_* 는 정상 행의 한 곳만 틀리게 만든 것이다.
 def test_good_rows_pass(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     train = write_jsonl(tmp_path / "train.jsonl", good_rows())
@@ -344,19 +369,19 @@ def test_good_rows_pass(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> N
     assert run_check(train, eval_path, capsys) == (0, "OK: train 3행, eval 4문항, 겹침 0\n")
 
 
-# violence 장면인데 notify 사유가 fall_check
+# fall_unresponsive 장면인데 notify 사유가 fall_check
 def broken_wrong_reason() -> Json:
-    return train_row(*violence_head(), call("notify", reason="fall_check"))
+    return train_row(*alarm_head(), call("notify", reason="fall_check"))
 
 
 # notify 사유가 도구 스키마 enum 밖의 "panic"
 def broken_enum() -> Json:
-    return train_row(*violence_head(), call("notify", reason="panic"))
+    return train_row(*alarm_head(), call("notify", reason="panic"))
 
 
-# 장면이 모순: people=0 인데 action 이 punch
+# 장면이 모순: people=0 인데 action 이 fall
 def broken_scene() -> Json:
-    scene = {**VIOLENCE_SCENE, "people": 0}
+    scene = {**ALARM_SCENE, "people": 0}
     return train_row(user(EVENT_USER), call("get_scene"), tool("get_scene", scene), say("이상"))
 
 
@@ -372,26 +397,26 @@ def broken_extra_call() -> Json:
     )
 
 
-# violence 인데 호출을 하나도 안 하고 문장으로 끝남
+# fall_unresponsive 인데 호출을 하나도 안 하고 문장으로 끝남
 def broken_sentence_too_early() -> Json:
-    return train_row(*violence_head(), say("끝났습니다."))
+    return train_row(*alarm_head(), say("끝났습니다."))
 
 
 # notify 호출 뒤 tool 메시지의 name 이 set_led (호출한 함수와 다름)
 def broken_tool_name() -> Json:
     return train_row(
-        *violence_head(),
-        call("notify", reason="violence"),
+        *alarm_head(),
+        call("notify", reason="fall_unresponsive"),
         tool("set_led", {"ok": True, "level": "emergency"}),
         call("set_led", mode="blink_fast"),
     )
 
 
-# violence 의 notify 결과 level 은 emergency 여야 하는데 info
+# fall_unresponsive 의 notify 결과 level 은 emergency 여야 하는데 info
 def broken_tool_result() -> Json:
     return train_row(
-        *violence_head(),
-        call("notify", reason="violence"),
+        *alarm_head(),
+        call("notify", reason="fall_unresponsive"),
         tool("notify", {"ok": True, "level": "info"}),
         call("set_led", mode="blink_fast"),
     )
@@ -419,12 +444,12 @@ def broken_eval_sentence() -> Json:
 
 # eval 이벤트 문항과 같은 장면 (people=3). 그 자체로는 올바른 행이지만 eval 과 겹쳐서 잡혀야 한다.
 def broken_eval_scene() -> Json:
-    scene = {**VIOLENCE_SCENE, "people": 3}
+    scene = {**ALARM_SCENE, "people": 3}
     return train_row(
         user(EVENT_USER),
         call("get_scene"),
         tool("get_scene", scene),
-        call("notify", reason="violence"),
+        call("notify", reason="fall_unresponsive"),
     )
 
 
@@ -478,7 +503,7 @@ def test_wrong_expect_in_eval_is_reported(
 ) -> None:
     train = write_jsonl(tmp_path / "train.jsonl", good_rows())
     rows = eval_rows()
-    rows[0]["expect"] = VIOLENCE_CALLS[:2]
+    rows[0]["expect"] = ALARM_CALLS[:2]
     eval_path = write_jsonl(tmp_path / "eval.jsonl", rows)
     code, text = run_check(train, eval_path, capsys)
     assert code == 1

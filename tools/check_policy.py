@@ -80,8 +80,8 @@ def rule_level(rule: Json, policy: Json) -> str:
 # 사람별 장면 목록 -> 그중 쓸 장면 하나 (빈 목록이면 ValueError)
 # 고르는 기준: ① 걸린 규칙의 경보 수준이 높은 쪽 ② 같으면 규칙 목록에서 앞선 규칙 ③ 그래도 같으면 먼저 나온 장면
 # (왜 "가장 앞 규칙"만 보지 않나: 한 사람이 막 쓰러져 fall_wait(호출 없음)에 걸리면,
-#  다른 사람의 possible_violence(warning)가 가려져 경보가 안 나간다)
-# 예: A=fall_wait(none), B=possible_violence(warning) -> B 의 장면
+#  다른 사람의 dark_noise(info)가 가려져 알림이 안 나간다)
+# 예: A=fall_wait(none), B=dark_noise(info) -> B 의 장면
 def pick_scene(scenes: list[Json], policy: Json) -> Json:
     if not scenes:
         raise ValueError("장면 목록이 비어 있습니다")
@@ -118,13 +118,39 @@ def valid_scene(scene: Json, scene_schema: Json, policy: Json) -> list[str]:
     # 사람이 없으면 동작·자세도 없다
     if scene["people"] == 0 and (scene["action"] != "normal" or scene["posture"] != "none"):
         errors.append("people가 0이면 action은 normal, posture는 none이어야 합니다")
-    # 쓰러진 상태인데 누워 있지 않으면 모순. 단, 사람을 놓친 경우(people 0)는 허용한다
-    # (놓쳐도 lost_person_hold_s 동안은 fallen 을 유지하기 때문)
-    if scene["fall_state"] == "fallen" and scene["posture"] != "lying" and scene["people"] != 0:
-        errors.append("fall_state가 fallen이면 posture는 lying이거나 people이 0이어야 합니다")
-    if scene["fall_state"] == "recovered" and scene["posture"] not in ("standing", "sitting"):
-        errors.append("fall_state가 recovered이면 posture는 standing 또는 sitting이어야 합니다")
-    if scene["posture"] in ("standing", "sitting") and scene["lying_s"] != 0:
+    # 착용 센서가 끊기면 센서 값이 있을 수 없음 (ack 는 이미 판정된 값이라 남아도 됨)
+    if not scene["wearable_ok"] and (scene["impact"] or scene["imu_lying"]):
+        errors.append("wearable_ok가 false이면 impact, imu_lying은 false여야 합니다")
+    # 응답은 쓰러지고 3초(short) 이상 지난 낙상에서만 인정
+    if scene["ack"] and (scene["fall_state"] != "fallen" or scene["lying_level"] == "none"):
+        errors.append("ack가 true이면 fall_state는 fallen, lying_level은 none이 아니어야 합니다")
+    # 쓰러진 상태인데 누워 있지 않으면 모순. 단, 사람을 놓친 경우(people 0)와
+    # 착용 센서가 누움인 경우는 허용한다
+    if (
+        scene["fall_state"] == "fallen"
+        and scene["posture"] != "lying"
+        and scene["people"] != 0
+        and not scene["imu_lying"]
+    ):
+        errors.append(
+            "fall_state가 fallen이면 posture lying, people 0, imu_lying 중 하나여야 합니다"
+        )
+    # 일어남: 카메라에 서거나 앉은 게 보임, 또는 카메라 밖이고 착용 센서도 누움이 아님
+    if (
+        scene["fall_state"] == "recovered"
+        and scene["posture"] not in ("standing", "sitting")
+        and (scene["people"] != 0 or scene["imu_lying"])
+    ):
+        errors.append(
+            "fall_state가 recovered이면 posture는 standing 또는 sitting이거나, "
+            "people 0이고 imu_lying이 false여야 합니다"
+        )
+    # fallen 의 lying_s 는 쓰러진 뒤 지난 초라서 서 있어도 0이 아닐 수 있음
+    if (
+        scene["posture"] in ("standing", "sitting")
+        and scene["fall_state"] != "fallen"
+        and scene["lying_s"] != 0
+    ):
         errors.append("posture가 standing 또는 sitting이면 lying_s는 0이어야 합니다")
     # 아래 셋은 코드가 문턱값으로 계산해서 채우는 필드라, 장면에 적힌 값이 계산값과 같은지 본다
     if scene["lying_level"] != _lying_level(scene["lying_s"], t):
@@ -144,7 +170,7 @@ def valid_scene(scene: Json, scene_schema: Json, policy: Json) -> list[str]:
 #   - 사용자 명령의 calls
 #   - 장면 규칙의 calls (이벤트는 get_scene 호출을 코드가 먼저 넣으므로,
 #     get_scene 이 앞에 붙은 것도 후보)
-# 예: [get_scene, notify(violence)] 는 violence 규칙의 앞부분이라 True,
+# 예: [get_scene, notify(fall_check)] 는 fall_check 규칙의 앞부분이라 True,
 #     [] 는 어떤 후보의 앞부분이기도 해서 True (아직 아무것도 안 부른 상태)
 def consistent_prefix(calls_so_far: list[Json], policy: Json) -> bool:
     get_scene = {"name": "get_scene", "arguments": {}}
@@ -161,7 +187,8 @@ def consistent_prefix(calls_so_far: list[Json], policy: Json) -> bool:
 # 장면 필드를 몇 개의 대표값으로만 바꿔 가며 가능한 조합을 전부 만들고,
 # 그중 valid_scene 을 통과한 것(= 실제로 일어날 수 있는 장면)만 돌려준다.
 # 쓰임: "앞 규칙에 가려져 한 번도 선택되지 않는 규칙"을 찾는 _check_hidden_rules 의 입력.
-# 열거형 필드(action, posture, fall_state)와 참거짓(loud)은 가능한 값을 전부 훑고,
+# 열거형 필드(action, posture, fall_state)와 참거짓(loud, impact, imu_lying, wearable_ok, ack)은
+# 가능한 값을 전부 훑고,
 # 숫자(conf, light, lying_s)는 문턱 양쪽을 대표하는 값만 넣어 조합 수를 줄인다.
 def valid_scene_grid(scene_schema: Json, policy: Json) -> list[Json]:
     t = policy["scene_thresholds"]
@@ -178,9 +205,12 @@ def valid_scene_grid(scene_schema: Json, policy: Json) -> list[Json]:
         # 조도: 0 은 어두움, dark_below 는 딱 경계라서 어둡지 않음
         (0, t["dark_below"]),
         (False, True),
+        # impact, imu_lying, wearable_ok, ack
+        *[(False, True)] * 4,
     )
     scenes = []
-    for people, action, conf, posture, lying_s, fall_state, light, loud in axes:
+    for people, action, conf, posture, lying_s, fall_state, light, loud, *wearable in axes:
+        impact, imu_lying, wearable_ok, ack = wearable
         scene = {
             "people": people,
             "action": action,
@@ -194,8 +224,12 @@ def valid_scene_grid(scene_schema: Json, policy: Json) -> list[Json]:
             "light": light,
             "is_dark": light < t["dark_below"],
             "loud": loud,
+            "impact": impact,
+            "imu_lying": imu_lying,
+            "wearable_ok": wearable_ok,
+            "ack": ack,
         }
-        # 모순되는 조합(예: 사람 0명인데 punch)은 버린다
+        # 모순되는 조합(예: 사람 0명인데 fall)은 버린다
         if not valid_scene(scene, scene_schema, policy):
             scenes.append(scene)
     return scenes
@@ -234,7 +268,7 @@ def _check_tools(tools: list[Json], errors: list[str]) -> dict[str, Json]:
     return params
 
 
-# 규칙·명령 하나의 calls 검사. label 은 오류 문장 앞에 붙는 이름 (예: "규칙 violence")
+# 규칙·명령 하나의 calls 검사. label 은 오류 문장 앞에 붙는 이름 (예: "규칙 fall_check")
 #   - 없는 함수를 부르지 않는지
 #   - 인자가 그 함수의 parameters 스키마에 맞는지 (enum 밖의 값, 빠진 인자, 남는 인자)
 #   - 같은 함수를 두 번 부르지 않는지

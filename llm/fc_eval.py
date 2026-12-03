@@ -4,8 +4,8 @@
 # 채점은 두 가지다.
 #   next (다음 호출): 첫 응답의 호출 하나만 정답 첫 호출과 비교한다.
 #   full (끝까지):   가짜 도구 결과를 돌려주며 모델이 말(문장)로 끝낼 때까지 이어 가서, 부른 호출 전체를 정답과 비교한다.
-# 예: 정답이 [notify(violence), set_led(on)] 일 때
-#   첫 응답이 notify(violence) 면 next 는 ok. full 은 그 뒤에 set_led(on) 까지 불러야 ok.
+# 예: 정답이 [notify(dark_noise), set_led(on)] 일 때
+#   첫 응답이 notify(dark_noise) 면 next 는 ok. full 은 그 뒤에 set_led(on) 까지 불러야 ok.
 #
 # 실행 (저장소 맨 위 폴더에서)
 #   python -m llm.fc_eval --tag my-model [--url http://localhost:8080] [--verbose]
@@ -43,6 +43,10 @@ FIXED_SCENE: Json = {
     "light": 800,
     "is_dark": False,
     "loud": False,
+    "impact": False,
+    "imu_lying": False,
+    "wearable_ok": True,
+    "ack": False,
 }
 # 틀린 판정 이름들. 결과 요약에서 종류별 개수를 줄마다 찍을 때 쓴다.
 WRONG_KINDS = ["no_call", "wrong_tool", "wrong_args", "unwanted_call", "request_failed"]
@@ -77,8 +81,8 @@ class Reply:
 
 # [응답 파싱]
 # 서버 응답 본문 -> Reply. 밖에서 온 데이터라서 여기서 한 번만 파싱하고, 안쪽에서는 다시 검증하지 않는다.
-# 인자는 OpenAI 형식에서 JSON "문자열"로 온다: '{"reason": "violence"}' -> {"reason": "violence"}
-# 깨진 JSON 이면 {"_raw": 원문} 으로 두어서 채점에서 wrong_args 가 되게 한다. 예: '{"reason": "vio' -> {"_raw": '{"reason": "vio'}
+# 인자는 OpenAI 형식에서 JSON "문자열"로 온다: '{"reason": "dark_noise"}' -> {"reason": "dark_noise"}
+# 깨진 JSON 이면 {"_raw": 원문} 으로 두어서 채점에서 wrong_args 가 되게 한다. 예: '{"reason": "dar' -> {"_raw": '{"reason": "dar'}
 def parse_reply(body: Json, sec: float) -> Reply:
     message = body["choices"][0]["message"]
     calls = message.get("tool_calls") or []
@@ -107,9 +111,9 @@ def parse_reply(body: Json, sec: float) -> Reply:
 # 내부 메시지 목록 -> OpenAI 형식 사본 (원본은 건드리지 않는다).
 # 내부 형식은 호출의 인자가 dict 이고 id 가 없다. OpenAI 형식은 인자가 JSON 문자열이고,
 # 호출에 id 를 붙여 다음 tool 메시지의 tool_call_id 와 짝을 맞춰야 한다.
-#   내부:  {"role": "assistant", "tool_calls": [{"function": {"name": "notify", "arguments": {"reason": "violence"}}}]}
+#   내부:  {"role": "assistant", "tool_calls": [{"function": {"name": "notify", "arguments": {"reason": "dark_noise"}}}]}
 #          {"role": "tool", "name": "notify", "content": '{"ok": true, ...}'}
-#   변환:  {"role": "assistant", "tool_calls": [{"id": "call_1", "function": {"name": "notify", "arguments": '{"reason": "violence"}'}}]}
+#   변환:  {"role": "assistant", "tool_calls": [{"id": "call_1", "function": {"name": "notify", "arguments": '{"reason": "dark_noise"}'}}]}
 #          {"role": "tool", "name": "notify", "content": '{"ok": true, ...}', "tool_call_id": "call_1"}
 # id 는 목록 전체에서 call_1, call_2, ... 로 이어 붙이고, tool 메시지는 바로 앞 호출의 id 를 받는다.
 def to_wire(messages: list[Json]) -> list[Json]:
@@ -176,7 +180,7 @@ class Client:
 
 # [채점]
 # 인자를 비교하기 좋게 맞춘다. 모델이 값을 약간 다르게 써도 같은 뜻이면 같게 본다.
-#   3.0 -> 3 / "3" -> 3 / " VIOLENCE " -> "violence" (숫자 모양 글자는 숫자로, 나머지 글자는 공백 제거·소문자)
+#   3.0 -> 3 / "3" -> 3 / " DARK_NOISE " -> "dark_noise" (숫자 모양 글자는 숫자로, 나머지 글자는 공백 제거·소문자)
 def normalize(args: Json | None) -> Json:
     out: Json = {}
     for key, value in (args or {}).items():
@@ -195,7 +199,7 @@ def normalize(args: Json | None) -> Json:
 #   unwanted_call  정답은 호출 없음인데 불렀음  예: "안녕" 에 notify 호출
 #   no_call        불러야 하는데 안 불렀음
 #   wrong_tool     다른 도구를 불렀음          예: notify 대신 set_led
-#   wrong_args     도구는 맞는데 인자가 다름    예: reason 이 violence 여야 하는데 dark_noise
+#   wrong_args     도구는 맞는데 인자가 다름    예: reason 이 fall_check 여야 하는데 dark_noise
 def grade(expect: list[Json], got: tuple[str, Json] | None) -> str:
     if not expect:
         return "ok" if got is None else "unwanted_call"
@@ -213,7 +217,7 @@ def grade(expect: list[Json], got: tuple[str, Json] | None) -> str:
 # 모델이 부른 call 에 대해 실제 장치 대신 돌려줄 도구 결과(dict)를 만든다.
 #   스키마에 안 맞는 호출 (없는 함수, enum 밖의 값): {"ok": False, "error": "..."}  예: set_led 의 mode 가 "purple"
 #   get_scene: 문항 대화에 이미 get_scene 결과가 있으면 그 장면(이벤트 문항), 없으면 FIXED_SCENE (상태 확인 문항)
-#   그 밖: 정책대로 계산  예: notify violence -> {"ok": True, "level": "emergency"}, 사이렌 -> {"ok": True, "pattern": "siren"}
+#   그 밖: 정책대로 계산  예: notify fall_unresponsive -> {"ok": True, "level": "emergency"}, 사이렌 -> {"ok": True, "pattern": "siren"}
 def fake_result(
     call: Json, item_messages: list[Json], params: dict[str, Json], policy: Json
 ) -> Json:
