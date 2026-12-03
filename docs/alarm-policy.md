@@ -1,5 +1,7 @@
 # 경보 정책
 
+> **안내:** 이 문서와 `tools/`의 JSON은 옛 주제 기준입니다. 낙상 돌봄 단계표(punch·폭력 규칙 삭제, IMU 필드 `impact`·`imu_lying`·`wearable_ok`·`ack`와 `fall_acked`·`fall_offscreen`·`bump`·`night_walk` 추가)는 `PLAN-기말프로젝트-CSI.md`의 "도구(함수) 스키마" 절에 있고, 다음 PR에서 JSON·코드와 함께 바뀝니다.
+
 이 문서는 `tools/alarm_policy.json`, `tools/schema.json`, `tools/scene_schema.json`의 내용을 사람이 읽기 쉽게 풀어 쓴 것입니다. 세 JSON이 서로 맞는지는 `python -m tools.check_policy`가 검사하고, 이 문서에 모든 규칙·명령 id가 적혀 있는지도 함께 확인합니다.
 
 ## 1. 한눈에
