@@ -218,7 +218,7 @@ LED·조도 핀은 강의 `led_serial.ino`와 같게 두어 강의 코드를 그
 - **출발:** `ble_imu.ino`(수정 없음), `ble_common.py`, `imu_tilt.py`, 과제 3 흔들림
 - **파일:** `firmware/ble_imu/`(복사본), `agent/ble_imu_link.py`, `tests/test_ble_imu_link.py`
 - **변경:** 허리 벨트에 보드 + 보조배터리. Notify → 큐 → 최신 상태 유지
-  - `impact`: 가속도 크기가 문턱값(예: 2.5 g) 넘은 뒤 몇 초간 true
+  - `impact`: 가속도 크기가 문턱값(예: 2.5 g) 넘은 뒤 몇 초간 true. **유지 시간은 `imu_lying` 확정 시간보다 길게**(예: 확정 2초면 유지 5초) — 충격 직후 누움이 확정될 때까지 `impact`가 남아 있어야 fall_offscreen이 맞음
   - `imu_lying`: `roll_pitch` 결과가 수평 근처로 일정 시간 이상 (히스테리시스는 `imu_tilt.py` 방식)
   - `ack`: 자이로 크기가 문턱값(과제 3 기준값 부근)을 넘는 흔들림. fallen이고 `lying_level`이 short 이상이 된 뒤의 것만 인정하고 그 낙상이 끝날 때까지 유지, 단 조각 7의 60초 재확인 때 false (`impact`와 무관, 넘어지는 회전은 ack 아님). fallen·`lying_level`은 조각 7이 앎
   - `impact` 기억 시간은 `imu_lying` 확정 시간보다 길게
