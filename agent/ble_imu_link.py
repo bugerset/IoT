@@ -12,8 +12,10 @@
   imu_lying  : 선 자세 기준 중력 방향에서 LYING_ON_DEG 넘게 벗어난 상태가 LYING_CONFIRM_S 이상 → true,
                LYING_OFF_DEG 아래로 돌아오면 false (imu_tilt.py 방식 hysteresis).
                허리에 차면 선 자세에서 보드가 세워져 있으므로 roll/pitch가 아니라 "기준 자세와의 각도"를 쓴다
-  ack        : 충격 후 ACK_IGNORE_S(넘어지는 동작 자체의 회전)를 지나서 |g| > ACK_DPS 흔들림이
-               ACK_SHAKES번 이상 → true. 다음 충격 때 false로 돌아감 (과제 3 흔들림 감지와 같은 방식)
+  ack        : "마지막 확인 요청 뒤의 응답". 확인 요청은 새 충격 또는 request_ack()(에이전트가 확인 부저를
+               낼 때마다 부름). 요청 뒤 |g| > ACK_DPS 흔들림이 ACK_SHAKES번 이상 → true.
+               충격 후 ACK_IGNORE_S(넘어지는 동작 자체의 회전)는 세지 않는다 (과제 3 흔들림 감지 방식).
+               해제 뒤에도 못 일어나면 에이전트가 다시 확인 → request_ack()로 false가 되어 응답을 다시 받는다
   wearable_ok: 마지막 패킷이 WEARABLE_TIMEOUT_S 이내. false면 나머지 셋도 false (스키마 규칙)
 """
 from __future__ import annotations
@@ -76,6 +78,7 @@ class ImuState:
         self.lying = False
         self.shakes = 0
         self.shaking = False
+        self.ack_from: float | None = None     # 이 시각 이후의 흔들림만 응답으로 센다
 
     def calibrate(self, accels) -> None:
         """선 자세로 찬 상태의 가속도 평균을 기준 자세로 삼는다."""
@@ -93,7 +96,8 @@ class ImuState:
 
         if _norm(accel) > IMPACT_G:
             if self.impact_t is None or t - self.impact_t > IMPACT_HOLD_S:
-                self.shakes, self.shaking = 0, False           # 새 충격: ack 다시 셈
+                self.shakes = 0                                # 새 충격 = 새 확인 요청
+                self.ack_from = t + ACK_IGNORE_S
             self.impact_t = t
 
         tilt = angle_deg(accel, self.upright)
@@ -109,10 +113,16 @@ class ImuState:
             self.tilted_since = None
 
         fast = _norm(gyro) > ACK_DPS
-        if (fast and not self.shaking and self.impact_t is not None
-                and t - self.impact_t >= ACK_IGNORE_S):
+        if fast and not self.shaking and self.ack_from is not None and t >= self.ack_from:
             self.shakes += 1                                   # 기준을 새로 넘은 순간만 1회
         self.shaking = fast
+
+    def request_ack(self, t: float) -> None:
+        """확인 부저를 낼 때 부른다: 지금까지의 응답을 지우고 이 뒤의 흔들림만 센다.
+        충격 직후라면 넘어지는 회전 구간(ACK_IGNORE_S)이 끝난 뒤부터 센다."""
+        self.shakes = 0
+        recent = self.impact_t is not None and t - self.impact_t < ACK_IGNORE_S
+        self.ack_from = self.impact_t + ACK_IGNORE_S if recent else t
 
     def _rate(self) -> float:
         """최근 1초 안 패킷 간격으로 잰 수신율 [Hz]"""
@@ -125,7 +135,7 @@ class ImuState:
         return {
             "impact": ok and impact,
             "imu_lying": ok and self.lying,
-            "ack": ok and self.impact_t is not None and self.shakes >= ACK_SHAKES,
+            "ack": ok and self.shakes >= ACK_SHAKES,
             "wearable_ok": ok,
             "rate_hz": self._rate() if ok else 0.0,
             "lost": self.lost,

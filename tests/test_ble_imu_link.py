@@ -165,3 +165,41 @@ def test_replay_csv(tmp_path):
     assert not snaps[30]["impact"]
     assert snaps[40]["impact"] and not snaps[40]["imu_lying"]
     assert snaps[-1]["impact"] and snaps[-1]["imu_lying"]
+
+
+def shake_twice(f, accel=LIE):
+    for g in ((250.0, 0.0, 0.0), (0.0, 250.0, 0.0)):
+        f.push(accel, gyro=g, n=3)
+        f.secs(accel, 0.3)
+    return f.push(accel)
+
+
+def test_recheck_after_ack_needs_new_response(f):
+    """흔들어 해제한 뒤 의식을 잃어도 다시 확인하면 ack=false → 응답이 없으면 fall_unresponsive로 갈 수 있다."""
+    f.secs(STAND, 1)
+    f.push((0.0, -2.0, 2.5))
+    f.secs(LIE, m.ACK_IGNORE_S)
+    assert shake_twice(f)["ack"]
+    f.secs(LIE, 60)                                   # 해제 뒤에도 계속 누워 있음
+    f.s.request_ack(f.t)                              # 에이전트가 다시 확인 부저
+    assert not f.push(LIE)["ack"]
+    assert not f.secs(LIE, 20)["ack"]                 # 흔들지 않음 → 응답 없음
+    f.s.request_ack(f.t)
+    assert shake_twice(f)["ack"]                      # 다시 흔들면 응답
+
+
+def test_request_ack_right_after_impact_still_skips_fall_rotation(f):
+    f.secs(STAND, 1)
+    f.push((0.0, -2.0, 2.5))
+    f.s.request_ack(f.t)                              # 충격 직후 바로 확인 부저
+    f.push(LIE, gyro=(400.0, 0.0, 0.0), n=3)          # 넘어지는 회전 (무시 구간)
+    f.secs(LIE, 0.3)
+    f.push(LIE, gyro=(300.0, 0.0, 0.0), n=3)
+    assert not f.secs(LIE, 0.3)["ack"]
+
+
+def test_request_ack_without_impact(f):
+    """카메라만 넘어짐을 본 경우(충격 없음)에도 확인 요청 뒤 흔들면 응답"""
+    f.secs(LIE, 3)
+    f.s.request_ack(f.t)
+    assert shake_twice(f)["ack"]
