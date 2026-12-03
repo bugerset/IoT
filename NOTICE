@@ -1,0 +1,8 @@
+이 프로젝트는 강의 실습 저장소 https://github.com/bgloh/ai_iot 의 다음 코드를 출발점으로 사용합니다.
+
+- FunctionCalling/
+- Camera/
+- jetson_timing_lab/part2_precision/
+- Arduino/
+
+해당 저장소에는 라이선스 파일이 없어 수업 자료로 사용하며, 가져다 쓰거나 확장한 부분은 출처를 밝힙니다.

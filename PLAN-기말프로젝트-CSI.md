@@ -105,25 +105,18 @@ LLM이 하는 일은 **경보 수준 판단**입니다. "감지하면 무조건 
 - **검증:** 합계 ≤ 20,000원, 신청 시점에 품절 아님
 
 ### 1. 저장소 뼈대 + 도구 스키마 + 경보 규칙표
-- [ ] **의존:** 없음
-- **건드릴 파일:** `tools/schema.json`, `docs/alarm-policy.md`, `requirements.txt`, `README.md`(안내문 7.2의 8개 절 제목만), `docs/ai-usage.md`, `docs/course-mapping.md`, `NOTICE`(ai_iot 출처), 디렉터리(`firmware/ vision/ llm/ agent/ dataset/ notebooks/ scripts/`)
-- **변경:** 데이터셋·에이전트·채점이 모두 읽는 도구 목록 하나와, LLM이 배울 판단 기준표를 정합니다. 도구 초안:
-  - `get_scene()` → `{"people": int, "action": "normal"|"fall"|"punch", "conf": float, "duration_s": float, "posture": "standing"|"sitting"|"lying", "lying_s": float, "fell_before_lying": bool, "lux": int, "is_dark": bool, "loud": bool}`
-    - `action`은 1~2초 **움직임**(분류기), `posture`는 지금 **자세**(관절 좌표 규칙). `lying_s`는 지금까지 누워 있은 시간, `fell_before_lying`은 눕기 직전에 쓰러짐이 있었는지
-  - `set_led(mode: "off"|"on"|"blink_slow"|"blink_fast")`
-  - `sound_buzzer(pattern: "off"|"short"|"long"|"siren")`
-  - `notify(level: "info"|"warning"|"emergency", message: str)` (MQTT)
-  - 호출이 필요 없는 입력(잡담, 범위 밖 요청)에는 함수 없이 답함
-- **경보 규칙표 예:**
-  - 주먹 + 큰 소리 → LED 빠른 깜빡임 + 사이렌 + emergency
-  - 쓰러짐 → 바로 일어남 → info("쓰러졌다 일어남")
-  - 쓰러짐 → 3초 이상 누워 있음 → LED + 짧은 부저 + warning("확인 필요")
-  - 쓰러짐 → 10초 이상 누워 있음 + 조용함 → LED 빠른 깜빡임 + 사이렌 + emergency("의식 확인 필요")
-  - 쓰러짐 없이 천천히 누움 → 아무것도 안 함 (쉬는 중)
-  - 어두움 + 큰 소리만 → LED 켜서 확인 + info
-  - "경보 꺼줘" → 모두 off
-- **결과:** 스키마가 JSON으로 읽히고, 규칙표의 모든 줄이 스키마에 있는 함수만 씀
-- **검증:** 스키마가 바뀌면 3·8~13을 모두 다시 해야 하므로 이 조각에서 `b25-reviewer` 반박을 한 번 받습니다
+- [x] **의존:** 없음 (완료: PR #16)
+- **정본:** 도구·장면·규칙은 `tools/schema.json`, `tools/scene_schema.json`, `tools/alarm_policy.json`이고, 설명은 `docs/alarm-policy.md`에 있습니다. 아래는 요약이며, 다르면 정본을 따릅니다. 고친 뒤에는 `python -m tools.check_policy`를 돌립니다.
+- **도구 4개:** `get_scene()`, `notify(reason)`, `set_led(mode: off|on|blink_slow|blink_fast)`, `sound_buzzer(pattern: off|short|siren)`
+  - `notify`는 자유 문장 대신 사유(`violence`, `fall_unresponsive`, `fall_check`, `possible_violence`, `fall_recovered`, `dark_noise`, `alarm_cleared`) 하나만 받습니다. 강의 채점이 인자를 정확히 일치하는지로 보기 때문입니다. 알림 수준과 문장은 코드가 사유로 정합니다
+  - 한 번에 부르는 순서는 항상 notify → set_led → sound_buzzer입니다
+- **장면(`get_scene` 결과):** `people, action, conf, confident, duration_s, posture, lying_s, lying_level, fall_state, light, is_dark, loud`
+  - 숫자 비교는 코드가 미리 해서 단계 값으로 줍니다: `lying_level`(none/short ≥3초/long ≥10초), `confident`(conf ≥ 0.7), `is_dark`(light < 300)
+  - `fall_state`: none → fallen(쓰러진 뒤 누워 있음) → recovered(일어남) → none
+  - `action`, `loud`는 최근 2초 안의 값입니다. `light`는 조도 ADC 값입니다(lux 아님)
+- **장면 규칙 8개 (위에서부터 첫 번째로 맞는 것):** `fall_unresponsive` → `violence` → `fall_check` → `fall_wait` → `possible_violence` → `fall_recovered` → `dark_noise` → `normal`
+- **경보 고정:** 경보는 올라가기만 하고 "경보 꺼줘"(`alarm_off`)로만 내려갑니다
+- **여러 사람:** 사람마다 규칙을 돌려 수준이 가장 높은 사람의 장면을 씁니다(`pick_scene`)
 
 ### 2. [B] CSI 카메라 연결 · 공용 카메라 모듈 (새 조각)
 - [ ] **의존:** 0 (카메라 대여), Jetson
@@ -139,7 +132,7 @@ LLM이 하는 일은 **경보 수준 판단**입니다. "감지하면 무조건 
 ### 3. [A] Arduino 펌웨어 + Serial 드라이버
 - [ ] **의존:** 1 (부품은 0)
 - **건드릴 파일:** `firmware/alarm/alarm.ino`(ai_iot `led_serial.ino` 확장), `agent/serial_link.py`(ai_iot `fc_c_arduino_agent.py`의 Arduino 클래스 확장), `tests/test_serial_link.py`
-- **변경:** 명령 프로토콜(`LED BLINK_FAST`, `BUZZ SIREN`, `READ` → `{"lux":312,"sound":580}`)과 실물 없이 도는 가짜 장치 모드(fc_c의 가짜 모드 방식). 부저 모듈은 Low 트리거(조각 0)
+- **변경:** 명령 프로토콜(`LED BLINK_FAST`, `BUZZ SIREN`, `READ` → `{"light":312,"sound":580}`)과 실물 없이 도는 가짜 장치 모드(fc_c의 가짜 모드 방식). 부저 모듈은 Low 트리거(조각 0)
 - **결과:** `python -m agent.serial_link BUZZ SIREN` → 부저가 울리고 `ACK`, `READ` → 조도·소리 값
 - **검증:** 실물에서 명령 전부 동작 + 가짜 장치로 pytest(모르는 명령 → `ERR`). 조도는 ai_iot `light_filter.py`처럼 이동평균 필터, 소리는 짧은 시간 창의 최댓값으로 판정 (Lab.1 디바운싱·필터링 매핑). 소리 센서에 아날로그 출력(AO)이 없으면 디지털 출력(DO)과 모듈의 가변저항 문턱값으로 `loud`만 냄
 
@@ -168,11 +161,12 @@ LLM이 하는 일은 **경보 수준 판단**입니다. "감지하면 무조건 
 ### 7. [B] 실시간 이상행동 감지기 (Jetson)
 - [ ] **의존:** 5, 6
 - **건드릴 파일:** `vision/detector.py`, `tests/test_detector.py`
-- **변경:** `open_camera("csi")` → pose 엔진 → 좌표 창 → 분류기 → `{"people","action","conf","duration_s","posture","lying_s","fell_before_lying"}`. 한두 프레임짜리 오탐은 무시하도록 N프레임 이상 이어질 때만 이상으로 판정.
+- **변경:** `open_camera("csi")` → pose 엔진 → 좌표 창 → 분류기 → `tools/scene_schema.json` 모양의 장면 (사람마다 만들고 `pick_scene`으로 한 명 고름). 한두 프레임짜리 오탐은 무시하도록 N프레임 이상 이어질 때만 이상으로 판정.
   - **자세 규칙(학습 없음):** 어깨 중점–엉덩이 중점 선이 수평에 가깝거나(예: 수평과 30° 이내) 사람 박스의 가로/세로 비가 1보다 크면 `lying`, 엉덩이와 무릎 높이가 비슷하면 `sitting`, 나머지는 `standing`. 각도·비율 문턱값은 상수로 빼 두고 실측으로 정함
-  - **상태 추적:** `lying`이 이어진 시간을 `lying_s`로 재고, 눕기 직전 몇 초 안에 `fall`이 있었으면 `fell_before_lying=true`. 일어나면 둘 다 초기화 Jetson에 모니터가 없을 때는 강의 `yolo_stream.py`처럼 Flask로 결과 화면을 `http://192.168.55.1:5000`에 띄움
+  - **상태 추적:** `lying`이 이어진 시간을 `lying_s`로 재고, 쓰러짐 뒤 누우면 `fall_state=fallen`, 일어나면 `recovered`. 전이표와 사람을 놓쳤을 때의 처리는 `docs/alarm-policy.md` 7절을 따름
+  - Jetson에 모니터가 없을 때는 강의 `yolo_stream.py`처럼 Flask로 결과 화면을 `http://192.168.55.1:5000`에 띄움
 - **결과:** Jetson에서 `python -m vision.detector --source csi --show` → 화면에 관절과 판정, 초당 처리 프레임 표시
-- **검증:** 팀원이 카메라 앞에서 동작별 10회씩 해서 맞힌 횟수 기록. 자세도 서기·앉기·눕기(카메라 쪽으로 / 옆으로) 각 10회 맞힌 횟수 기록, "쓰러져서 누움"과 "천천히 누움"이 `fell_before_lying`으로 갈리는지 확인. 녹화 파일 입력(`--source 파일`)으로도 돌려 같은 결과가 나오는지 pytest, 자세 규칙은 손으로 만든 관절 좌표로 pytest
+- **검증:** 팀원이 카메라 앞에서 동작별 10회씩 해서 맞힌 횟수 기록. 자세도 서기·앉기·눕기(카메라 쪽으로 / 옆으로) 각 10회 맞힌 횟수 기록, "쓰러져서 누움"과 "천천히 누움"이 `fall_state`로 갈리는지 확인. 녹화 파일 입력(`--source 파일`)으로도 돌려 같은 결과가 나오는지 pytest, 자세 규칙은 손으로 만든 관절 좌표로 pytest
 
 ### 8. 센서 결합 (`get_scene`)
 - [ ] **의존:** 3, 7
@@ -185,7 +179,7 @@ LLM이 하는 일은 **경보 수준 판단**입니다. "감지하면 무조건 
 - [ ] **의존:** 1
 - **건드릴 파일:** `llm/make_train_data.py`(ai_iot 파일 확장), `dataset/llm/train.jsonl`, `dataset/llm/eval_set.jsonl`, `dataset/llm/README.md`
 - **변경:** 강의 형식(`messages` = system, user, 도구 호출·결과…, 정답 assistant)을 그대로 쓰고, 새 도구와 두 종류의 입력을 담음
-  - 이벤트 입력: `[이벤트] 이상행동 감지` → `get_scene()` → 결과에 따라 규칙표대로 `set_led`·`sound_buzzer`·`notify` 조합. 쓰러짐 뒤 누운 시간(`lying_s`)·`fell_before_lying`·소리 조합이 다른 예를 고르게 넣고, "천천히 누움 → 호출 없음" 예도 넣음
+  - 이벤트 입력: `[이벤트] 이상 감지` → `get_scene()`과 결과(코드가 넣음) → 규칙표대로 `notify`·`set_led`·`sound_buzzer`를 하나씩. 대화·평가 문항 모양은 `docs/alarm-policy.md` 4·5절. 누운 단계(`lying_level`)·`fall_state`·소리 조합이 다른 예를 고르게 넣고, "천천히 누움 → 호출 없음" 예도 넣음
   - 사용자 명령: "경보 꺼줘", "지금 상황 어때?", "부저만 꺼" 등 다양한 말투 + 호출이 필요 없는 문장
 - **결과:** `python -m llm.make_train_data` → train.jsonl(강의 기본 1,500개 수준), 손으로 쓴 eval_set.jsonl(학습 문장과 겹치지 않음)
 - **검증:** 모든 정답 호출이 `tools/schema.json`과 규칙표에 맞는지 자동 검사 통과, eval과 train 사이 같은 문장 0건. 검수로 고친 건수를 `docs/ai-usage.md`에 기록
