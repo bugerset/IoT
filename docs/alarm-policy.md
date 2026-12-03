@@ -87,13 +87,26 @@ get_scene이 돌려주는 장면 JSON의 필드입니다. 전부 필수이고 �
 - 이벤트는 user `[이벤트] 이상 감지`, assistant의 get_scene 호출, tool(스냅샷)까지 코드가 넣습니다. 그다음부터 LLM이 notify, set_led, sound_buzzer를 하나씩 부르고(assistant 메시지 하나에 tool_call 하나), 마지막에 보고 문장을 말합니다.
 - 입력은 큐 하나로 하나씩 처리하고, `alarm_off`는 진행 중인 이벤트를 취소합니다.
 
+### 도구 결과 모양
+
+도구를 부르면 tool 메시지에 아래 JSON 문자열(`ensure_ascii=False`)이 담깁니다. 학습 데이터(조각 9)와 실제 장치(조각 13)가 같은 모양을 돌려줘야 합니다.
+
+| 도구 | 결과 |
+|---|---|
+| get_scene | 장면 dict (`tools/scene_schema.json` 모양) |
+| notify | `{"ok": true, "level": "<notify_levels[reason]>"}` |
+| set_led | `{"ok": true, "mode": "<mode>"}` |
+| sound_buzzer | `{"ok": true, "pattern": "<pattern>"}` |
+
 ## 5. 평가 문항 모양
 
 조각 9와 10이 씁니다.
 
 ```json
-{"id": "문항 id", "messages": ["system", "user", "(assistant get_scene, tool 결과)"], "expect": ["호출 목록 전체"]}
+{"id": "문항 id", "kind": "event|command|status|no_tool", "messages": ["user", "(assistant get_scene, tool 결과)"], "expect": ["호출 목록 전체"]}
 ```
+
+messages에는 system을 넣지 않습니다. 평가 로더가 `SYSTEM_PROMPT`를 맨 앞에 붙이므로, 프롬프트를 바꿔도 평가 파일은 그대로 둘 수 있습니다.
 
 채점은 두 가지를 모두 합니다.
 
