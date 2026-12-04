@@ -12,4 +12,5 @@
 | 조각 10 함수 호출 평가 스크립트 | Claude Code (Claude Opus 5.5) | llama-server에 평가셋을 보내 채점하는 llm/fc_eval.py와 가짜 서버 테스트 작성 | 가짜 서버(정답만 내는 서버, 호출 안 하는 서버, 500·타임아웃·무한 호출 서버)로 pytest 확인. **실제 모델 평가는 아직 안 함** |
 | 주제 변경(낙상 돌봄) 계획·문서 갱신 | Claude Code (Claude Opus 5.5) | 팀원 계획(PR #19)을 바탕으로 README·매핑표·정책 문서 안내 갱신 | check_policy·pytest로 문서 변경이 정책 검사를 깨지 않는지 확인 |
 | 조각 1·8·9 낙상 돌봄 주제로 교체 | Claude Code (Claude Sonnet 5.5) | 정책·스키마·장면 검사, 학습 데이터 생성기, 평가셋 72문항, 테스트, 문서를 새 주제로 수정 | check_policy·check_dataset·pytest로 확인. **평가셋 팀 검수 전** |
+| 조각 10 Colab 파인튜닝 노트북 | Claude Code (Claude Sonnet 5.5) | 강의 노트북을 바탕으로 llm/finetune.py, notebooks/finetune_colab.ipynb, scripts/pack_colab.sh 작성, 낙상이 아닌 보고에 붙던 웨어러블 문장 수정 후 train.jsonl 재생성 | pytest(가짜 토크나이저·모델)·ruff·mypy로 확인. **Colab 실행과 실제 모델 학습·채점·GGUF 변환은 미검증** |
 | | | | |

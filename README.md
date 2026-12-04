@@ -36,9 +36,18 @@ Jetson Orin Nano 한 대에서 CSI 카메라와 허리 IMU로 어르신의 낙�
 
 ## 4. LLM Fine-tuning (Colab)
 
-- [ ] 노트북 경로 및 "Open in Colab" 링크 (조각 10에서 작성)
-- [ ] 데이터셋 위치·형식 (조각 8에서 작성)
-- [ ] 실행 순서, GGUF 파일 다운로드·Jetson 전송 방법 (조각 10·11에서 작성)
+- [ ] 노트북 경로 및 "Open in Colab" 링크
+  - 노트북: `notebooks/finetune_colab.ipynb` (Colab에서 `파일 → 노트 업로드`로 엽니다)
+  - "Open in Colab" 링크: 작성 예정
+- [x] 데이터셋 위치·형식
+  - 학습 `dataset/llm/train.jsonl`(1500행), 평가 `dataset/llm/eval_set.jsonl`(72문항). 형식은 `dataset/llm/README.md`
+- [x] 실행 순서, GGUF 파일 다운로드·Jetson 전송 방법 (Colab에서는 아직 실행하지 않았고, 학습 시간은 측정 전입니다)
+  1. 저장소 맨 위 폴더에서 `scripts/pack_colab.sh`를 실행해 `colab_bundle.zip`을 만듭니다. 커밋한 내용만 들어갑니다.
+  2. Colab에서 노트북을 열고 런타임을 T4 GPU로 바꿉니다.
+  3. 셀을 위에서부터 실행합니다: `colab_bundle.zip` 업로드 → `MODEL_CHOICE`(`functiongemma` 또는 `qwen3-0.6b`) 선택 → 데이터 검사 → 학습 전 채점 → 학습 → 학습 후 채점 → GGUF 변환 → 다운로드
+  4. 다른 모델은 `런타임 → 세션 다시 시작` 뒤 `MODEL_CHOICE`만 바꿔 다시 실행합니다.
+  - 받는 파일(`functiongemma`의 예): `functiongemma-fallcare-Q8_0.gguf`, `functiongemma-fallcare-Q4_K_M.gguf`, `results_functiongemma_before.json`, `results_functiongemma_after.json`. Qwen3는 이름이 `qwen3-0.6b-fallcare-*.gguf`, `results_qwen3-0.6b_*.json`입니다.
+  - Jetson 전송: `scp <파일이름>.gguf <사용자>@<JETSON_IP>:~/models/`
 
 ## 5. Jetson 환경 설치
 
