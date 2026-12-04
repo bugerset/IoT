@@ -26,8 +26,11 @@ CONFIGS: dict[str, Json] = {
         "out_dir": "qwen3-0.6b-fallcare",
     },
 }
-# BATCH 행씩 ACCUM 번 gradient 를 모은 뒤 한 번 갱신 (2 x 8 = 16행마다 1 step)
-EPOCHS, BATCH, ACCUM = 2, 2, 8
+# BATCH 행씩 ACCUM 번 gradient 를 모은 뒤 한 번 갱신 (1 x 16 = 16행마다 1 step)
+# train 은 한 행씩 계산하므로 BATCH 는 1 고정 (메모리 때문)
+EPOCHS, BATCH, ACCUM = 2, 1, 16
+# 데이터 섞기, LoRA 초기값·dropout 시드
+SEED = 845
 # 채점 때 응답 하나의 최대 토큰 수 (fc_eval.Client 의 max_tokens 와 같음)
 MAX_NEW_TOKENS = 256
 # save 가 원본 저장소에서 그대로 복사할 토크나이저 파일 이름 (저장소에 있는 것만)
@@ -102,7 +105,7 @@ def encode(tok: Any, messages: list[Json], tools: list[Json]) -> tuple[list[int]
 
 # 학습하고 모델을 돌려준다. lora 면 PeftModel 로 감싼 것이라 반드시 돌려받은 것을 써야 한다.
 # rows: train.jsonl 의 행들. max_rows, max_steps: 짧게 돌려 볼 때의 제한
-# (batch 가 8개 안 되면 한 번도 갱신하지 않음)
+# (EPOCHS x 행 수가 ACCUM 보다 작으면 한 번도 갱신하지 않음)
 # tools 를 상대 경로로 읽으므로 저장소 맨 위 폴더에서 실행
 def train(
     model: Any,
@@ -119,6 +122,8 @@ def train(
     tools = load_all()[0]
     # 모든 행을 미리 토큰으로 바꿔 둔다
     data = [encode(tok, row["messages"], tools) for row in rows[:max_rows]]
+    # LoRA 를 붙이기 전에 고정해야 보조 행렬 초기값이 매번 같음
+    torch.manual_seed(SEED)
     if cfg["method"] == "full":
         # 단어 사전(임베딩)은 고정하고 나머지를 학습
         for parameter in model.get_input_embeddings().parameters():
@@ -152,31 +157,29 @@ def train(
     if max_steps is not None:
         steps = min(steps, max_steps)
     scheduler = get_cosine_schedule_with_warmup(optimizer, int(steps * 0.05), steps)
-    # 길이를 맞출 때 채울 토큰
-    pad_id = tok.pad_token_id if tok.pad_token_id is not None else tok.eos_token_id
-    # bf16 을 지원하는 GPU 에서만 씀 (T4 는 지원 안 해서 fp32)
-    use_bf16 = device == "cuda" and torch.cuda.is_bf16_supported()
+    # compute capability 8 이상 GPU 에서만 bf16 (T4 는 7.5 라 fp32)
+    use_bf16 = device == "cuda" and torch.cuda.get_device_capability()[0] >= 8
 
-    rng = random.Random(0)
+    rng = random.Random(SEED)
     model.train()
     # batches 는 epoch 를 넘겨 계속 센다 (epoch 끝에 남은 gradient 는 다음으로 이어짐)
     step, batches, start = 0, 0, time.time()
     for epoch in range(EPOCHS):
         order = list(range(len(data)))
         rng.shuffle(order)
-        for i in range(0, len(order), BATCH):
+        for j in order:
             if step == steps:
                 break
-            chunk = [data[j] for j in order[i : i + BATCH]]
-            # batch 안에서 가장 긴 행에 맞춰 뒤를 채운다. 채운 자리는 labels -100, mask 0
-            n = max(len(x) for x, _ in chunk)
-            ids = torch.tensor([x + [pad_id] * (n - len(x)) for x, _ in chunk], device=device)
-            labels = torch.tensor([y + [-100] * (n - len(y)) for _, y in chunk], device=device)
-            mask = torch.tensor(
-                [[1] * len(x) + [0] * (n - len(x)) for x, _ in chunk], device=device
-            )
+            x, y = data[j]
+            ids = torch.tensor([x], device=device)
+            # 정답 토큰 수. labels 는 앞이 -100, 뒤 k 개가 정답
+            k = sum(label != -100 for label in y)
             with torch.autocast("cuda", dtype=torch.bfloat16, enabled=use_bf16):
-                loss = model(input_ids=ids, attention_mask=mask, labels=labels).loss / ACCUM
+                # 전체 위치의 logits(길이 x 어휘 262k)는 메모리가 넘쳐서 마지막 k+1 개만 받음.
+                # i 번째 logits 는 i+1 번째 토큰을 맞히므로 맨 끝 하나는 버림
+                #   x = [p1 p2 a1 a2], k = 2 -> logits 위치 [p2 a1 a2] -> [p2 a1] 로 [a1 a2] 를 맞힘
+                logits = model(input_ids=ids, logits_to_keep=k + 1).logits
+            loss = torch.nn.functional.cross_entropy(logits[0, :-1].float(), ids[0, -k:]) / ACCUM
             loss.backward()
             batches += 1
             if batches % ACCUM == 0:
@@ -186,7 +189,7 @@ def train(
                 optimizer.zero_grad()
                 step += 1
                 if step % 10 == 0:
-                    # 10 step 마다 출력. loss 는 마지막 micro-batch 하나의 값 (평균 아님)
+                    # 10 step 마다 출력. loss 는 마지막 행 하나의 값 (평균 아님)
                     print(
                         f"epoch {epoch + 1} step {step}/{steps} "
                         f"loss {loss.item() * ACCUM:.4f} ({time.time() - start:.0f}s)"

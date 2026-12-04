@@ -46,6 +46,7 @@ Jetson Orin Nano 한 대에서 CSI 카메라와 허리 IMU로 어르신의 낙�
   2. Colab에서 노트북을 열고 런타임을 T4 GPU로 바꿉니다.
   3. 셀을 위에서부터 실행합니다: `colab_bundle.zip` 업로드 → `MODEL_CHOICE`(`functiongemma` 또는 `qwen3-0.6b`) 선택 → 데이터 검사 → 학습 전 채점 → 학습 → 학습 후 채점 → GGUF 변환 → 다운로드
   4. 다른 모델은 `런타임 → 세션 다시 시작` 뒤 `MODEL_CHOICE`만 바꿔 다시 실행합니다.
+  - 노트북은 파이썬 패키지 버전과 llama.cpp 커밋을 고정해 설치합니다.
   - 받는 파일(`functiongemma`의 예): `functiongemma-fallcare-Q8_0.gguf`, `functiongemma-fallcare-Q4_K_M.gguf`, `results_functiongemma_before.json`, `results_functiongemma_after.json`. Qwen3는 이름이 `qwen3-0.6b-fallcare-*.gguf`, `results_qwen3-0.6b_*.json`입니다.
   - Jetson 전송: `scp <파일이름>.gguf <사용자>@<JETSON_IP>:~/models/`
 
