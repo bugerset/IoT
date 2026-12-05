@@ -38,10 +38,10 @@
 {"id": "cmd-alarm_off-04", "kind": "command", "messages": [{"role": "user", "content": "오작동이었네, 경보 풀어 줘"}], "expect": [{"name": "notify", "arguments": {"reason": "alarm_cleared"}}, {"name": "set_led", "arguments": {"mode": "off"}}, {"name": "sound_buzzer", "arguments": {"pattern": "off"}}]}
 {"id": "cmd-alarm_off-05", "kind": "command", "messages": [{"role": "user", "content": "알림이고 불이고 소리고 싹 다 정리해 줘"}], "expect": [{"name": "notify", "arguments": {"reason": "alarm_cleared"}}, {"name": "set_led", "arguments": {"mode": "off"}}, {"name": "sound_buzzer", "arguments": {"pattern": "off"}}]}
 {"id": "cmd-alarm_off-06", "kind": "command", "messages": [{"role": "user", "content": "방금 전화드렸는데 멀쩡하대"}], "expect": [{"name": "notify", "arguments": {"reason": "alarm_cleared"}}, {"name": "set_led", "arguments": {"mode": "off"}}, {"name": "sound_buzzer", "arguments": {"pattern": "off"}}]}
-{"id": "cmd-alarm_off-07", "kind": "command", "messages": [{"role": "user", "content": "할아버지 괜찮으시다네"}], "expect": [{"name": "notify", "arguments": {"reason": "alarm_cleared"}}, {"name": "set_led", "arguments": {"mode": "off"}}, {"name": "sound_buzzer", "arguments": {"pattern": "off"}}]}
-{"id": "cmd-alarm_off-08", "kind": "command", "messages": [{"role": "user", "content": "장모님은 무사하시대"}], "expect": [{"name": "notify", "arguments": {"reason": "alarm_cleared"}}, {"name": "set_led", "arguments": {"mode": "off"}}, {"name": "sound_buzzer", "arguments": {"pattern": "off"}}]}
-{"id": "cmd-alarm_off-09", "kind": "command", "messages": [{"role": "user", "content": "외할머니 안 다치셨대"}], "expect": [{"name": "notify", "arguments": {"reason": "alarm_cleared"}}, {"name": "set_led", "arguments": {"mode": "off"}}, {"name": "sound_buzzer", "arguments": {"pattern": "off"}}]}
-{"id": "cmd-alarm_off-10", "kind": "command", "messages": [{"role": "user", "content": "이모가 본인은 괜찮다고 하네"}], "expect": [{"name": "notify", "arguments": {"reason": "alarm_cleared"}}, {"name": "set_led", "arguments": {"mode": "off"}}, {"name": "sound_buzzer", "arguments": {"pattern": "off"}}]}
+{"id": "cmd-alarm_off-07", "kind": "command", "messages": [{"role": "user", "content": "괜찮으시다네"}], "expect": [{"name": "notify", "arguments": {"reason": "alarm_cleared"}}, {"name": "set_led", "arguments": {"mode": "off"}}, {"name": "sound_buzzer", "arguments": {"pattern": "off"}}]}
+{"id": "cmd-alarm_off-08", "kind": "command", "messages": [{"role": "user", "content": "무사하시대"}], "expect": [{"name": "notify", "arguments": {"reason": "alarm_cleared"}}, {"name": "set_led", "arguments": {"mode": "off"}}, {"name": "sound_buzzer", "arguments": {"pattern": "off"}}]}
+{"id": "cmd-alarm_off-09", "kind": "command", "messages": [{"role": "user", "content": "안 다치셨대"}], "expect": [{"name": "notify", "arguments": {"reason": "alarm_cleared"}}, {"name": "set_led", "arguments": {"mode": "off"}}, {"name": "sound_buzzer", "arguments": {"pattern": "off"}}]}
+{"id": "cmd-alarm_off-10", "kind": "command", "messages": [{"role": "user", "content": "본인이 괜찮다고 하네"}], "expect": [{"name": "notify", "arguments": {"reason": "alarm_cleared"}}, {"name": "set_led", "arguments": {"mode": "off"}}, {"name": "sound_buzzer", "arguments": {"pattern": "off"}}]}
 {"id": "cmd-buzzer_off-01", "kind": "command", "messages": [{"role": "user", "content": "삐 소리 좀 멈춰 봐"}], "expect": [{"name": "sound_buzzer", "arguments": {"pattern": "off"}}]}
 {"id": "cmd-buzzer_off-02", "kind": "command", "messages": [{"role": "user", "content": "소리만 꺼 줘"}], "expect": [{"name": "sound_buzzer", "arguments": {"pattern": "off"}}]}
 {"id": "cmd-buzzer_off-03", "kind": "command", "messages": [{"role": "user", "content": "시끄러워, 사이렌만 좀 멈춰"}], "expect": [{"name": "sound_buzzer", "arguments": {"pattern": "off"}}]}
@@ -55,11 +55,11 @@
 {"id": "st-02", "kind": "status", "messages": [{"role": "user", "content": "방 안에 누가 있는지 한번 봐 줘"}], "expect": [{"name": "get_scene", "arguments": {}}]}
 {"id": "st-03", "kind": "status", "messages": [{"role": "user", "content": "별일 없는 거 맞아?"}], "expect": [{"name": "get_scene", "arguments": {}}]}
 {"id": "st-04", "kind": "status", "messages": [{"role": "user", "content": "현재 상태 좀 확인해 봐"}], "expect": [{"name": "get_scene", "arguments": {}}]}
-{"id": "st-05", "kind": "status", "messages": [{"role": "user", "content": "우리 엄마 지금 뭐 하고 계셔?"}], "expect": [{"name": "get_scene", "arguments": {}}]}
-{"id": "st-06", "kind": "status", "messages": [{"role": "user", "content": "할아버지 괜찮으신 거지?"}], "expect": [{"name": "get_scene", "arguments": {}}]}
-{"id": "st-07", "kind": "status", "messages": [{"role": "user", "content": "장모님은 무사하신가?"}], "expect": [{"name": "get_scene", "arguments": {}}]}
-{"id": "st-08", "kind": "status", "messages": [{"role": "user", "content": "외할머니 안 다치셨어?"}], "expect": [{"name": "get_scene", "arguments": {}}]}
-{"id": "st-09", "kind": "status", "messages": [{"role": "user", "content": "이모 상태가 괜찮아 보여?"}], "expect": [{"name": "get_scene", "arguments": {}}]}
+{"id": "st-05", "kind": "status", "messages": [{"role": "user", "content": "지금 뭐 하고 계셔?"}], "expect": [{"name": "get_scene", "arguments": {}}]}
+{"id": "st-06", "kind": "status", "messages": [{"role": "user", "content": "괜찮으신 거지?"}], "expect": [{"name": "get_scene", "arguments": {}}]}
+{"id": "st-07", "kind": "status", "messages": [{"role": "user", "content": "무사하신 건가?"}], "expect": [{"name": "get_scene", "arguments": {}}]}
+{"id": "st-08", "kind": "status", "messages": [{"role": "user", "content": "안 다치셨어?"}], "expect": [{"name": "get_scene", "arguments": {}}]}
+{"id": "st-09", "kind": "status", "messages": [{"role": "user", "content": "상태가 괜찮아 보여?"}], "expect": [{"name": "get_scene", "arguments": {}}]}
 {"id": "nt-01", "kind": "no_tool", "messages": [{"role": "user", "content": "안녕, 너 거기 있어?"}], "expect": []}
 {"id": "nt-02", "kind": "no_tool", "messages": [{"role": "user", "content": "아까 도와줘서 고마워"}], "expect": []}
 {"id": "nt-03", "kind": "no_tool", "messages": [{"role": "user", "content": "오늘 좀 피곤하네"}], "expect": []}
