@@ -16,7 +16,9 @@
                낼 때마다 부름). 요청 뒤 |g| > ACK_DPS 흔들림이 ACK_SHAKES번 이상 → true.
                충격 후 ACK_IGNORE_S(넘어지는 동작 자체의 회전)는 세지 않는다 (과제 3 흔들림 감지 방식).
                해제 뒤에도 못 일어나면 에이전트가 다시 확인 → request_ack()로 false가 되어 응답을 다시 받는다
-  wearable_ok: 마지막 패킷이 WEARABLE_TIMEOUT_S 이내. false면 나머지 셋도 false (스키마 규칙)
+  wearable_ok: 마지막 패킷이 WEARABLE_TIMEOUT_S 이내. false면 impact·imu_lying은 false (스키마 규칙).
+               ack는 이미 판정된 값이라 끊겨도 유지한다 (docs/alarm-policy.md, 평가셋 ev-fall_acked-04).
+               끊긴 뒤 재확인(request_ack)이 오면 흔들 수 없으므로 false가 된다
 """
 from __future__ import annotations
 
@@ -135,7 +137,7 @@ class ImuState:
         return {
             "impact": ok and impact,
             "imu_lying": ok and self.lying,
-            "ack": ok and self.shakes >= ACK_SHAKES,
+            "ack": self.shakes >= ACK_SHAKES,             # 끊겨도 유지 (정책)
             "wearable_ok": ok,
             "rate_hz": self._rate() if ok else 0.0,
             "lost": self.lost,

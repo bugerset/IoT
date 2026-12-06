@@ -128,7 +128,7 @@ def test_new_impact_resets_ack(f):
     assert not f.push((0.0, -3.0, 0.0))["ack"]       # 다음 낙상은 다시 응답을 받아야 함
 
 
-def test_wearable_timeout_clears_everything(f):
+def test_wearable_timeout_clears_sensor_fields(f):
     f.secs(STAND, 1)
     f.push((0.0, -2.0, 2.5))
     f.secs(LIE, 3)
@@ -172,6 +172,21 @@ def shake_twice(f, accel=LIE):
         f.push(accel, gyro=g, n=3)
         f.secs(accel, 0.3)
     return f.push(accel)
+
+
+def test_ack_survives_disconnect_until_recheck(f):
+    """흔들어 응답한 뒤 보드가 끊겨도 ack는 유지 (끊김 = 응답 취소가 아님, 정책·평가셋 ev-fall_acked-04).
+    재확인이 오면 흔들 수 없으므로 false → 응답 없음으로 간다."""
+    f.secs(STAND, 1)
+    f.push((0.0, -2.0, 2.5))
+    f.secs(LIE, m.ACK_IGNORE_S)
+    assert shake_twice(f)["ack"]
+    gone = f.t + m.WEARABLE_TIMEOUT_S + 0.1
+    snap = f.s.snapshot(gone)
+    assert snap["wearable_ok"] is False and snap["ack"] is True
+    assert not (snap["impact"] or snap["imu_lying"])
+    f.s.request_ack(gone)
+    assert f.s.snapshot(gone)["ack"] is False
 
 
 def test_recheck_after_ack_needs_new_response(f):
