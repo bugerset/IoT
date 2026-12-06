@@ -3,7 +3,7 @@
     "type": "function",
     "function": {
       "name": "get_scene",
-      "description": "지금 장면(사람 수, 동작, 자세, 누운 단계, 쓰러짐 상태, 밝기, 소리)을 읽는다.",
+      "description": "지금 장면(사람 수, 동작, 자세, 누운 단계, 쓰러짐 상태, 밝기, 소리, 착용 센서의 충격·누움·연결, 흔들어 응답)을 읽는다.",
       "parameters": {
         "type": "object",
         "properties": {},
@@ -21,7 +21,7 @@
         "properties": {
           "reason": {
             "type": "string",
-            "enum": ["violence", "fall_unresponsive", "fall_check", "possible_violence", "fall_recovered", "dark_noise", "alarm_cleared"],
+            "enum": ["fall_unresponsive", "fall_check", "fall_acked", "fall_recovered", "dark_noise", "alarm_cleared"],
             "description": "알림 사유"
           }
         },

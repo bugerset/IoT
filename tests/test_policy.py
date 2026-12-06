@@ -49,23 +49,30 @@ def scene(**changes: Any) -> Json:
         "light": 800,
         "is_dark": False,
         "loud": False,
+        "impact": False,
+        "imu_lying": False,
+        "wearable_ok": True,
+        "ack": False,
     }
     return {**base, **changes}
 
 
-# 자주 쓰는 장면 조각: 쓰러져 누워 있는 상태 / 확신 높은 주먹질
+# 자주 쓰는 장면 조각: 쓰러져 누워 있는 상태 / 화면 밖에서 착용 센서로만 쓰러짐이 잡힌 상태
 FALLEN = {"posture": "lying", "fall_state": "fallen"}
-PUNCH = {"action": "punch", "conf": 0.9, "confident": True, "duration_s": 1}
+OFFSCREEN = {"people": 0, "posture": "none", "fall_state": "fallen", "imu_lying": True}
+LONG = {"lying_s": 12, "lying_level": "long"}
+SHORT = {"lying_s": 5, "lying_level": "short"}
+DARK = {"light": 100, "is_dark": True}
 
 # (규칙 id, 그 규칙에 걸려야 하는 장면). 정책 파일의 규칙 순서와 같게 적었다.
 RULE_SCENES = [
-    ("fall_unresponsive", scene(**FALLEN, lying_s=12, lying_level="long")),
-    ("violence", scene(**PUNCH, loud=True)),
-    ("fall_check", scene(**FALLEN, lying_s=5, lying_level="short")),
+    ("fall_unresponsive", scene(**FALLEN, **LONG)),
+    ("fall_acked", scene(**FALLEN, **LONG, ack=True)),
+    ("fall_check", scene(**FALLEN, **SHORT)),
     ("fall_wait", scene(**FALLEN)),
-    ("possible_violence", scene(**PUNCH)),
     ("fall_recovered", scene(fall_state="recovered")),
-    ("dark_noise", scene(light=100, is_dark=True, loud=True)),
+    ("dark_noise", scene(**DARK, loud=True)),
+    ("night_walk", scene(**DARK)),
     ("normal", scene()),
 ]
 
@@ -143,18 +150,18 @@ def test_just_fallen_in_dark_noise_waits() -> None:
     assert match_rule(case, POLICY)["id"] == "fall_wait"
 
 
-# 소리도 없고 확신도 낮은 주먹질은 폭력으로 안 본다 -> normal
-def test_quiet_low_confidence_punch_is_normal() -> None:
-    case = scene(action="punch", conf=0.3, duration_s=1)
+# 카메라 밖(people=0)에서 쓰러져 오래 응답이 없어도 별도 규칙 없이 fall_unresponsive
+def test_offscreen_long_fall_without_ack_is_fall_unresponsive() -> None:
+    case = scene(**OFFSCREEN, **LONG)
     assert valid_scene(case, SCENE_SCHEMA, POLICY) == []
-    assert match_rule(case, POLICY)["id"] == "normal"
+    assert match_rule(case, POLICY)["id"] == "fall_unresponsive"
 
 
-# 오래 누웠어도 소리가 있으면 "반응 없음"이 아니라서 fall_unresponsive 가 아니라 fall_check
-def test_fallen_long_loud_is_fall_check() -> None:
-    case = scene(**FALLEN, lying_s=12, lying_level="long", loud=True)
+# 응답(ack)이 없으면 시끄러워도 fall_unresponsive
+def test_fallen_long_loud_is_still_unresponsive() -> None:
+    case = scene(**FALLEN, **LONG, loud=True)
     assert valid_scene(case, SCENE_SCHEMA, POLICY) == []
-    assert match_rule(case, POLICY)["id"] == "fall_check"
+    assert match_rule(case, POLICY)["id"] == "fall_unresponsive"
 
 
 # [경보 수준] 규칙 -> 첫 notify 사유의 수준. notify 가 없는 규칙(fall_wait, normal)은 none
@@ -162,12 +169,12 @@ def test_fallen_long_loud_is_fall_check() -> None:
     ("rule_id", "level"),
     [
         ("fall_unresponsive", "emergency"),
-        ("violence", "emergency"),
+        ("fall_acked", "info"),
         ("fall_check", "warning"),
         ("fall_wait", "none"),
-        ("possible_violence", "warning"),
         ("fall_recovered", "info"),
         ("dark_noise", "info"),
+        ("night_walk", "none"),
         ("normal", "none"),
     ],
 )
@@ -176,28 +183,26 @@ def test_rule_level(rule_id: str, level: str) -> None:
 
 
 # [여러 사람] pick_scene: 사람별 장면 중 쓸 장면 하나
-# 한 명이 막 쓰러져(fall_wait, 호출 없음) 있어도 다른 사람의 possible_violence(warning)가 가려지면 안 된다
+# 한 명이 막 쓰러져(fall_wait, 호출 없음) 있어도 다른 사람의 dark_noise(info)가 가려지면 안 된다
 def test_pick_scene_prefers_higher_level_over_earlier_rule() -> None:
-    just_fallen = scene(**FALLEN, lying_s=1)
-    quiet_punch = scene(**PUNCH)
-    assert valid_scene(just_fallen, SCENE_SCHEMA, POLICY) == []
-    assert valid_scene(quiet_punch, SCENE_SCHEMA, POLICY) == []
+    just_fallen = scene(**FALLEN)
+    noisy_dark = scene(**DARK, loud=True)
     assert match_rule(just_fallen, POLICY)["id"] == "fall_wait"
-    assert match_rule(quiet_punch, POLICY)["id"] == "possible_violence"
-    assert pick_scene([just_fallen, quiet_punch], POLICY) is quiet_punch
+    assert match_rule(noisy_dark, POLICY)["id"] == "dark_noise"
+    assert pick_scene([just_fallen, noisy_dark], POLICY) is noisy_dark
 
 
-# 수준이 같으면(둘 다 emergency) 규칙 목록에서 앞선 fall_unresponsive 쪽. 순서를 뒤집어도 같다
+# 수준이 같으면(둘 다 info) 규칙 목록에서 앞선 fall_acked 쪽. 순서를 뒤집어도 같다
 def test_pick_scene_same_level_prefers_earlier_rule() -> None:
-    unresponsive = RULE_SCENES[0][1]
-    violence = RULE_SCENES[1][1]
-    assert pick_scene([violence, unresponsive], POLICY) is unresponsive
-    assert pick_scene([unresponsive, violence], POLICY) is unresponsive
+    acked = RULE_SCENES[1][1]
+    recovered = RULE_SCENES[4][1]
+    assert pick_scene([recovered, acked], POLICY) is acked
+    assert pick_scene([acked, recovered], POLICY) is acked
 
 
 # 한 명이면 그 장면
 def test_pick_scene_single_scene() -> None:
-    only = scene(**PUNCH)
+    only = scene(**DARK)
     assert pick_scene([only], POLICY) is only
 
 
@@ -211,10 +216,10 @@ def test_pick_scene_empty_list_raises() -> None:
 # 없는 함수(set_fan) 호출
 def test_unknown_function_name() -> None:
     def mutate(tools: list[Json], schema: Json, policy: Json) -> None:
-        rule(policy, "violence")["calls"][1]["name"] = "set_fan"
+        rule(policy, "fall_acked")["calls"][1]["name"] = "set_fan"
 
     errors = broken(mutate)
-    assert any("violence" in e and "set_fan" in e for e in errors)
+    assert any("fall_acked" in e and "set_fan" in e for e in errors)
 
 
 # 인자 값이 enum 밖
@@ -247,11 +252,11 @@ def test_extra_argument() -> None:
 # 같은 함수를 두 번 호출
 def test_same_function_twice() -> None:
     def mutate(tools: list[Json], schema: Json, policy: Json) -> None:
-        calls = rule(policy, "possible_violence")["calls"]
+        calls = rule(policy, "dark_noise")["calls"]
         calls.append({"name": "set_led", "arguments": {"mode": "off"}})
 
     errors = broken(mutate)
-    assert any("possible_violence" in e and "set_led" in e for e in errors)
+    assert any("dark_noise" in e and "set_led" in e for e in errors)
 
 
 # 호출 순서 위반 (notify 가 set_led 보다 먼저여야 함)
@@ -283,10 +288,10 @@ def test_notify_levels_with_extra_key() -> None:
 
 def test_notify_level_value_outside_allowed() -> None:
     def mutate(tools: list[Json], schema: Json, policy: Json) -> None:
-        policy["notify_levels"]["violence"] = "panic"
+        policy["notify_levels"]["fall_check"] = "panic"
 
     errors = broken(mutate)
-    assert any("violence" in e and "panic" in e for e in errors)
+    assert any("fall_check" in e and "panic" in e for e in errors)
 
 
 # when 이 장면 스키마와 안 맞음: 없는 필드 / enum 밖의 값 / in 목록 속 enum 밖의 값
@@ -300,10 +305,10 @@ def test_when_with_unknown_field() -> None:
 
 def test_when_with_value_outside_enum() -> None:
     def mutate(tools: list[Json], schema: Json, policy: Json) -> None:
-        rule(policy, "violence")["when"]["action"] = "kick"
+        rule(policy, "dark_noise")["when"]["action"] = "kick"
 
     errors = broken(mutate)
-    assert any("violence" in e and "kick" in e for e in errors)
+    assert any("dark_noise" in e and "kick" in e for e in errors)
 
 
 def test_when_in_list_with_value_outside_enum() -> None:
@@ -359,10 +364,10 @@ def test_swapping_order_hides_a_rule() -> None:
 # 규칙·명령을 통틀어 id 가 겹치면 오류 (여기선 명령 id 를 규칙 id 와 같게 바꿈)
 def test_duplicate_id() -> None:
     def mutate(tools: list[Json], schema: Json, policy: Json) -> None:
-        policy["commands"][1]["id"] = "violence"
+        policy["commands"][1]["id"] = "dark_noise"
 
     errors = broken(mutate)
-    assert any("violence" in e and "나옵니다" in e for e in errors)
+    assert any("dark_noise" in e and "나옵니다" in e for e in errors)
 
 
 # 문서에 `id` 가 백틱으로 적혀 있지 않으면 오류. 문서 본문에서 백틱만 지워서 만든다.
@@ -396,13 +401,16 @@ def test_tool_parameters_not_valid_json_schema() -> None:
 
 
 # [장면 일관성] 모순 없는 장면은 오류 0개.
-# people=0 이면서 fallen 은 허용 (사람을 놓쳐도 fallen 을 잠시 유지하기 때문)
+# people=0 이면서 fallen 은 허용 (사람을 놓쳐도 fallen 을 유지하기 때문)
 def test_valid_scene_accepts_consistent_scenes() -> None:
     cases = [
         scene(),
         scene(people=0, posture="none"),
-        scene(people=0, posture="none", fall_state="fallen", lying_s=4, lying_level="short"),
+        scene(people=0, posture="none", fall_state="fallen", **SHORT),
         scene(posture="sitting", fall_state="recovered"),
+        scene(people=0, posture="none", fall_state="recovered"),
+        scene(fall_state="fallen", imu_lying=True, **SHORT),
+        scene(**FALLEN, **SHORT, ack=True, wearable_ok=False),
     ]
     for case in cases:
         assert valid_scene(case, SCENE_SCHEMA, POLICY) == []
@@ -411,11 +419,13 @@ def test_valid_scene_accepts_consistent_scenes() -> None:
 # 모순되는 장면은 오류가 하나 이상. 케이스 순서대로:
 # 사람 0명인데 동작 있음 / 사람 0명인데 자세 있음 / fallen 인데 서 있음 /
 # 누운 시간과 lying_level 불일치(2개) / light 와 is_dark 불일치(2개) / conf 와 confident 불일치 /
-# recovered 인데 누워 있음 / 서 있는데 lying_s 가 0 아님 / 스키마에 없는 필드
+# recovered 인데 누워 있음 / 서 있는데 lying_s 가 0 아님 / 스키마에 없는 필드 /
+# 착용 센서가 끊겼는데 impact, imu_lying / fallen 이 아닌데 ack / lying_level 이 none 인데 ack /
+# 사람 없는 recovered 인데 imu_lying
 @pytest.mark.parametrize(
     "case",
     [
-        scene(people=0, posture="none", action="punch"),
+        scene(people=0, posture="none", action="fall"),
         scene(people=0, posture="standing"),
         scene(fall_state="fallen", posture="standing"),
         scene(posture="lying", lying_s=12, lying_level="short"),
@@ -426,6 +436,11 @@ def test_valid_scene_accepts_consistent_scenes() -> None:
         scene(fall_state="recovered", posture="lying"),
         scene(posture="standing", lying_s=5, lying_level="short"),
         {**scene(), "temperature": 20},
+        scene(wearable_ok=False, impact=True),
+        scene(wearable_ok=False, imu_lying=True),
+        scene(ack=True),
+        scene(**FALLEN, ack=True),
+        scene(fall_state="recovered", people=0, posture="none", imu_lying=True),
     ],
 )
 def test_valid_scene_rejects_contradictions(case: Json) -> None:
@@ -441,18 +456,22 @@ def test_valid_scene_rejects_missing_field() -> None:
 
 # [호출 접두어] consistent_prefix: 지금까지 부른 호출이 정책 정답의 앞부분인지
 GET_SCENE = {"name": "get_scene", "arguments": {}}
-NOTIFY_VIOLENCE = {"name": "notify", "arguments": {"reason": "violence"}}
+NOTIFY_UNRESPONSIVE = {"name": "notify", "arguments": {"reason": "fall_unresponsive"}}
 
 
-# 이벤트는 get_scene 을 코드가 먼저 넣으므로, get_scene 뒤에 violence 규칙이 이어지는 것도 앞부분이다
+# 이벤트는 get_scene 을 코드가 먼저 넣으므로, get_scene 뒤에 fall_unresponsive 규칙이 이어지는 것도 앞부분이다
 def test_consistent_prefix_of_scene_rule_after_get_scene() -> None:
-    calls = [GET_SCENE, NOTIFY_VIOLENCE, {"name": "set_led", "arguments": {"mode": "blink_fast"}}]
+    calls = [
+        GET_SCENE,
+        NOTIFY_UNRESPONSIVE,
+        {"name": "set_led", "arguments": {"mode": "blink_fast"}},
+    ]
     assert consistent_prefix(calls, POLICY) is True
 
 
-# 이름은 맞아도 인자가 다르면(set_led on 은 violence 의 blink_fast 가 아님) 거부
+# 이름은 맞아도 인자가 다르면(set_led on 은 fall_unresponsive 의 blink_fast 가 아님) 거부
 def test_consistent_prefix_rejects_wrong_argument() -> None:
-    calls = [NOTIFY_VIOLENCE, {"name": "set_led", "arguments": {"mode": "on"}}]
+    calls = [NOTIFY_UNRESPONSIVE, {"name": "set_led", "arguments": {"mode": "on"}}]
     assert consistent_prefix(calls, POLICY) is False
 
 

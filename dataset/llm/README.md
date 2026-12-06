@@ -27,7 +27,7 @@ Colab 노트북은 행 전체를 chat template에 넣고 마지막 assistant 메
 한 줄에 문항 하나입니다.
 
 ```json
-{"id": "ev-violence-01", "kind": "event", "messages": [...], "expect": [{"name": "notify", "arguments": {"reason": "violence"}}, ...]}
+{"id": "ev-fall_check-01", "kind": "event", "messages": [...], "expect": [{"name": "notify", "arguments": {"reason": "fall_check"}}, ...]}
 ```
 
 - messages에는 system이 없습니다. 평가 로더가 `SYSTEM_PROMPT`를 붙입니다.
@@ -52,7 +52,7 @@ python -m llm.check_dataset          # train과 eval이 정책과 맞는지, 서
 | 종류 | 행 수 | 내용 |
 |---|---|---|
 | event | 825 | 이벤트 감지 후 get_scene 결과를 보고 notify, set_led, sound_buzzer를 단계별로 부르고 보고합니다. |
-| command | 300 | 경보 해제, 부저 끄기, LED 끄기 명령입니다. 말투는 존댓말, 반말, 짧은 말을 섞었습니다. |
+| command | 300 | 경보 해제, 부저 끄기, LED 끄기 명령입니다. 말투는 존댓말, 반말, 짧은 말, 보호자 말("괜찮대")을 섞었습니다. |
 | status | 120 | "지금 어때?" 같은 질문에 get_scene을 부르고 장면을 말로 알려 줍니다. |
 | no_tool | 255 | 인사, 잡담, 장치에 대한 질문, 장치에 없는 기능 요청입니다. 도구 없이 문장으로만 답합니다. |
 
@@ -60,16 +60,16 @@ event의 장면 규칙별 개수입니다. 호출이 있는 6개 규칙은 같�
 
 | 규칙 | 행 수 |
 |---|---|
-| `fall_unresponsive` | 122 |
-| `violence` | 123 |
-| `fall_check` | 123 |
-| `fall_wait` | 72 |
-| `possible_violence` | 118 |
-| `fall_recovered` | 103 |
-| `dark_noise` | 105 |
-| `normal` | 59 |
+| `fall_unresponsive` | 123 |
+| `fall_acked` | 126 |
+| `fall_check` | 104 |
+| `fall_wait` | 62 |
+| `fall_recovered` | 133 |
+| `dark_noise` | 110 |
+| `night_walk` | 119 |
+| `normal` | 48 |
 
-규칙이 읽지 않는 필드(people, conf, duration_s, posture, lying_s, light)는 유효한 범위에서 무작위로 섞었습니다. 학습 장면은 모두 `valid_scene`을 통과하고, 규칙은 `match_rule`로 정합니다.
+규칙이 읽지 않는 필드(people, action, conf, duration_s, lying_s, light, impact, imu_lying, wearable_ok)는 유효한 범위에서 무작위로 섞었습니다. 학습 장면은 모두 `valid_scene`을 통과하고, 규칙은 `match_rule`로 정합니다.
 
 ## 평가셋과 겹침
 
@@ -111,9 +111,9 @@ python -m llm.fc_eval --url http://localhost:8080 --eval dataset/llm/eval_set.js
 
 `eval_set.jsonl`은 AI가 쓴 초안입니다. 정답(expect)은 `llm.check_dataset`이 정책으로 다시 계산해 맞는지 확인하지만, 아래는 사람이 직접 봐야 합니다.
 
-- [ ] 장면이 현실적인가요? 경계값(누운 지 정확히 3초와 10초, conf 0.7, 조도 300)에 걸리는 문항이 있는지, 현실에서 일어나지 않을 장면은 없는지 봅니다.
+- [ ] 장면이 현실적인가요? 경계값(쓰러진 지 정확히 3초와 10초, conf 0.7, 조도 300)에 걸리는 문항이 있는지, 현실에서 일어나지 않을 장면은 없는지 봅니다.
 - [ ] 모든 장면 규칙이 문항에 들어 있고, 호출이 없는 규칙(`fall_wait`, `normal`)도 있나요?
-- [ ] 우선순위가 헷갈리는 장면이 있나요? 예: 쓰러진 사람과 주먹질이 함께 있는 장면, 어둡고 시끄러운데 방금 쓰러진 장면.
+- [ ] 우선순위가 헷갈리는 장면이 있나요? 예: 10초가 지난 뒤 응답한 장면, 카메라 밖 낙상, 어둡고 시끄러운데 방금 쓰러진 장면.
 - [ ] 명령 문장이 학습 문장과 말투가 겹치지 않고 자연스러운가요? 존댓말, 반말, 짧은 말이 섞여 있는지 봅니다.
 - [ ] "소리 꺼줘"처럼 부저인지 경보 전체인지 애매한 문장의 정답이 팀 판단과 같나요?
 - [ ] no_tool 문항에 장치에 없는 기능 요청과 장치를 바꾸지 않는 질문이 모두 들어 있나요?

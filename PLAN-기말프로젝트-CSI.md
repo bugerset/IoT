@@ -15,7 +15,7 @@
 | 허리 IMU (Nano 33 BLE, BLE) | 카메라가 없는 화장실·침실을 메움. 충격 + 누움 |
 | 조도 센서 (키트) | 밤인지 판단 → 밤에 움직이면 **무드등을 켜서 낙상을 예방** |
 | 사운드 센서 (구매) | 넘어질 때 "쿵". 어두워 카메라가 약할 때 보완 |
-| 능동 부저 (구매) | 현장에서 "괜찮으세요?" 확인음 → 응답 없으면 사이렌 |
+| 능동 부저 (구매) | 현장에서 "괜찮으세요?" 확인음 → 10초까지 응답 없으면 사이렌 |
 | LED (키트) | 무드등 겸 경보 표시 |
 | MQTT | 보호자(자녀) 폰 알림 + 보호자가 "엄마 지금 어때?" 질문 |
 | 온디바이스 LLM | **집 안 영상이 밖으로 나가면 안 되므로** Jetson 안에서 처리. Wi-Fi가 끊겨도 현장 경보는 동작 (R1을 규칙이 아니라 이유로 설명) |
@@ -30,12 +30,12 @@
                                    ▼
           [Arduino] 무드등·경보 LED, 부저 패턴      [MQTT] 보호자 폰 알림
                                    ▼
-   [LLM] "화장실 쪽에서 충격과 쿵 소리가 감지됐고 20초간 응답이 없어 보호자에게 긴급 알림을 보냈습니다"
+   [LLM] "카메라 밖에서 쓰러진 지 10초가 지나도 응답이 없어 긴급 알림을 보냈습니다"
 ```
 
 **LLM이 하는 일**
-1. **단계별 경보:** 감지 → 현장 확인(짧은 부저 + 불 켜기 + warning) → 착용자가 보드를 흔들면 해제 / N초 응답 없으면 사이렌 + emergency. 타이머는 Python이 재고, "응답 없음"을 이벤트로 LLM에 넘기면 LLM이 다음 단계를 고름
-2. **엇갈리는 신호 판단:** 카메라 누움인데 충격 없음 → 소파에 누운 것 / 카메라에 사람 없음 + 충격 + 쿵 → 화장실 낙상
+1. **단계별 경보:** 쓰러진 지 3초 → 현장 확인(짧은 부저 + 불 켜기 + warning) → 착용자가 보드를 흔들면 부저 끄기 / 10초(`lying_long_s`)까지 응답 없으면 사이렌 + emergency. 시간은 Python이 재어 `lying_s`로 주고, 이벤트 문장은 `[이벤트] 이상 감지` 하나. LLM은 장면을 보고 단계를 고름
+2. **여러 신호를 담은 장면 판단:** 낙상 여부(`fall_state`)는 Python이 카메라와 IMU를 합쳐 정하고, LLM은 장면에서 규칙을 고르고 상황(카메라 밖, 웨어러블 연결 끊김)을 보고함
 3. **보호자 질문 요약:** "엄마 지금 어때?" → `get_scene()` → 자연어 요약 (함수 호출 없이 답하는 사례도 됨)
 
 ## 정해진 것
@@ -100,8 +100,8 @@ LED·조도 핀은 강의 `led_serial.ino`와 같게 두어 강의 코드를 그
 
 | 기간 | A | B | C | 그날까지 완료 기준 |
 |---|---|---|---|---|
-| 12/3(목)~12/4(금) | 조각 0: 부품 수령, 사운드 센서 핀(AO 유무)·DO 극성 확인, 조교에게 Nano 33 BLE 대여 기간 문의 | 조각 0: CSI 카메라 모델명, Jetson JetPack·`trtexec --version` 기록 | PR #20 머지·pytest 확인, 조각 1 정책 수정(주먹 규칙 삭제, IMU 필드 4개·규칙 4개 추가) | 담당 이름 기입, 조각 1 스키마를 팀 전원이 승인 |
-| 12/5(토)~12/7(월) | 조각 2: `home.ino` + `serial_link.py`, 가짜 장치 pytest. 조각 3 판정 코드를 가짜 패킷으로 먼저 작성 | 조각 4 카메라 모듈 → 조각 5 FP32/FP16/INT8 엔진 빌드·지연 측정 | 조각 8 데이터 재생성 → 조각 9 튜닝 전 채점(베이스 3종) | 실물 부저·LED·조도·소리 동작, 엔진 3종 지연 표, 튜닝 전 점수 표 |
+| 12/3(목)~12/4(금) | 조각 0: 부품 수령, 사운드 센서 핀(AO 유무)·DO 극성 확인, 조교에게 Nano 33 BLE 대여 기간 문의 | 조각 0: CSI 카메라 모델명, Jetson JetPack·`trtexec --version` 기록 | PR #20 머지·pytest 확인, 조각 1 정책 확인(IMU 필드 4개, `fall_acked`·`night_walk` 규칙) | 담당 이름 기입, 조각 1 스키마를 팀 전원이 승인 |
+| 12/5(토)~12/7(월) | 조각 2: `home.ino` + `serial_link.py`, 가짜 장치 pytest. 조각 3 판정 코드를 가짜 패킷으로 먼저 작성 | 조각 4 카메라 모듈 → 조각 5 FP32/FP16/INT8 엔진 빌드·지연 측정 | 조각 8 평가셋 팀 검수 → 조각 9 튜닝 전 채점(베이스 3종) | 실물 부저·LED·조도·소리 동작, 엔진 3종 지연 표, 튜닝 전 점수 표 |
 | 12/8(화)~12/10(목) | 조각 3: 15주차 키트 수령 후 `ble_imu.ino` 업로드, 충격·누움·ack 문턱값 실측, 패킷 CSV 녹화 | 조각 6 낙상 감지기, 넘어짐·눕기·앉기·서기 각 10회 측정. 조각 5의 검출 정확도 열 채움 | 조각 10 Colab 두 모델 튜닝 → 조각 11 Jetson 배포·재채점·Pareto 그림 | 세 줄기가 각자 단독으로 동작 |
 | 12/11(금)~12/12(토) | 조각 7 센서 결합(A·B 공동), B2 상황표 측정 | 조각 7 공동 | 조각 12 에이전트 루프, 조각 13 MQTT | 시연 시나리오 4개를 실물로 1회씩 성공 |
 | 12/13(일) | 조각 14 전체 지연 20회 측정, 시연 시나리오 각 5회 | 같음 | 같음 | **코드 동결** (이후 버그 수정만), 1분 백업 영상 촬영 |
@@ -112,7 +112,7 @@ LED·조도 핀은 강의 `led_serial.ino`와 같게 두어 강의 코드를 그
 
 | 기한 | 확인할 것 | 안 되면 |
 |---|---|---|
-| 12/8 | Nano 33 BLE를 발표까지 쓸 수 있는지 | 조각 3 삭제, `wearable_ok=false` 고정, 시연 시나리오 2·3을 카메라+소리 판정으로 바꿈 |
+| 12/8 | Nano 33 BLE를 발표까지 쓸 수 있는지 | 조각 3 삭제, `wearable_ok=false` 고정, 시연 시나리오 2는 흔들어 응답 대신 "경보 꺼줘"로 해제, 3(화면 밖 낙상)은 뺌 |
 | 12/9 | CSI 카메라가 GStreamer로 열리는지 | USB 카메라(`open_camera("usb")`)로 진행, CSI 시도 내역은 한계 절에 |
 | 12/10 | 튜닝 모델 점수가 베이스보다 높은지 | 데이터 보강 후 재학습 1회만 수행, 그래도 낮으면 결과를 그대로 보고하고 원인 분석을 E5 한계 절에 |
 | 12/10 | 카메라·보드 반납일 | 반납 전에 조각 5·6·3 측정을 끝냄 |
@@ -144,34 +144,31 @@ LED·조도 핀은 강의 `led_serial.ino`와 같게 두어 강의 코드를 그
 
 ## 도구(함수) 스키마 — 이미 있는 코드를 고쳐서 씀
 
-`bugerset/IoT`의 `slice1-schema-policy` · `slice9-llm-dataset` · `slice10-fc-eval` 브랜치에 옛 계획(쓰러짐+주먹)의 조각 1·9·10 코드가 이미 있습니다 (테스트 124개 통과, train 1,500행 · eval 60문항). 데이터 생성·검사·채점이 모두 `tools/alarm_policy.json`을 읽어 돌아가므로, 주제를 바꿔도 **함수 이름은 그대로 두고 정책 파일 위주로 고칩니다.**
+조각 1·8·9 코드(도구 스키마, 경보 정책, 학습·평가 데이터, 채점)는 낙상 돌봄 규칙에 맞춰져 있습니다. 데이터 생성·검사·채점이 모두 `tools/alarm_policy.json`을 읽어 돌아가므로, 규칙을 바꿀 때는 **함수 이름은 그대로 두고 정책 파일 위주로 고칩니다.**
 
-| 무엇 | 지금 (slice 브랜치) | 바꿀 것 |
-|---|---|---|
-| 함수 | `get_scene()`, `notify(reason)`, `set_led(mode: off/on/blink_slow/blink_fast)`, `sound_buzzer(pattern: off/short/siren)` | **이름·인자 그대로.** `set_led` `on` = 무드등 겸 확인 불빛 |
-| `notify` 사유 | violence, fall_unresponsive, fall_check, possible_violence, fall_recovered, dark_noise, alarm_cleared | `violence`·`possible_violence` 삭제, `fall_offscreen`·`fall_acked`·`bump`·`night_walk` 추가 |
-| 장면(`scene_schema.json`) | people, action(normal/fall/punch), conf, confident, duration_s, posture, lying_s, lying_level, fall_state, light, is_dark, loud | `action`에서 `punch` 삭제, **`impact`·`imu_lying`·`wearable_ok`·`ack`** 추가 (`wearable_ok=false`면 나머지 셋은 `false`) |
-| `fall_unresponsive` 조건 | fallen + 오래 누움 + `loud=false` | fallen + 오래 누움 + **`ack=false`**(흔들어 응답 없음) |
-| 손으로 맞출 곳 | — | `llm/prompts.py` 규칙 목록, `make_train_data.py`의 주먹 문장 표, eval 중 주먹·폭력 문항 12개, 정책·데이터 테스트의 폭력 케이스 |
+| 무엇 | 지금 |
+|---|---|
+| 함수 | `get_scene()`, `notify(reason)`, `set_led(mode: off/on/blink_slow/blink_fast)`, `sound_buzzer(pattern: off/short/siren)`. `set_led` `on` = 무드등 겸 확인 불빛 |
+| `notify` 사유 | `fall_unresponsive`(emergency), `fall_check`(warning), `fall_acked`·`fall_recovered`·`dark_noise`·`alarm_cleared`(info) |
+| 장면(`scene_schema.json`) | people, action(normal/fall), conf, confident, duration_s, posture, lying_s, lying_level, fall_state, light, is_dark, loud, impact, imu_lying, wearable_ok, ack. IMU 값은 착용자 한 명의 것. `wearable_ok=false`면 `impact`·`imu_lying`은 `false` |
+| `lying_s` | `fall_state=fallen`이면 fallen이 된 시각부터 지난 초, 아니면 카메라 누움 시간 |
 
 **경보 단계표 (정책 `scene_rules` 순서 = 우선순위)**
 
 | 규칙 | 장면 조건 | 함수 조합 |
 |---|---|---|
 | fall_unresponsive | `fall_state=fallen`, `lying_level=long`, `ack=false` | `notify(fall_unresponsive)` + `set_led(blink_fast)` + `sound_buzzer(siren)` |
-| fall_acked (새) | `fall_state=fallen`, `ack=true` | `notify(fall_acked)` + `sound_buzzer(off)` |
-| fall_offscreen (새) | `people=0`, `impact`, `imu_lying` | `notify(fall_offscreen)` + `set_led(on)` + `sound_buzzer(short)` |
+| fall_acked | `fall_state=fallen`, `ack=true` | `notify(fall_acked)` + `set_led(on)` + `sound_buzzer(off)` |
 | fall_check | `fall_state=fallen`, `lying_level` short/long | `notify(fall_check)` + `set_led(on)` + `sound_buzzer(short)` |
 | fall_wait | `fall_state=fallen` (3초 미만) | 호출 없음 |
 | fall_recovered | `fall_state=recovered` | `notify(fall_recovered)` |
-| bump (새) | `impact`, `imu_lying=false`, 카메라 standing | `notify(bump)`만 |
 | dark_noise | `is_dark`, `loud` | `notify(dark_noise)` + `set_led(on)` |
-| night_walk (새) | `is_dark`, 카메라 standing | `set_led(on)` (무드등, 알림 없음) |
-| normal | 그 밖 (카메라 lying인데 쓰러짐·충격 없음 = 쉬는 중 포함) | 호출 없음 |
+| night_walk | `is_dark`, 카메라 standing | `set_led(on)` (무드등, 알림 없음) |
+| normal | 그 밖 (카메라 lying인데 쓰러짐 아님 = 쉬는 중 포함) | 호출 없음 |
 
 - 사용자 명령(`commands`)은 그대로: 경보 꺼줘 / 부저만 꺼 / 불 꺼 / 지금 어때?. 보호자 폰 MQTT 질문도 같은 명령으로 들어감
-- `wearable_ok=false`면 IMU 규칙(fall_acked·fall_offscreen·bump)은 안 맞고 카메라 규칙만 남음. 보고에 "웨어러블 연결 끊김"
-- 화면 밖 낙상이 오래가면 `fall_state`가 IMU로도 `fallen`이 되게 할지(=fall_unresponsive로 올라감)는 조각 7에서 정함
+- 카메라 밖 낙상도 별도 규칙 없이 위 규칙을 탐. 보고에서 `people=0`이면 "카메라 밖", `wearable_ok=false`면 "웨어러블 연결 끊김"
+- `fall_state` 진입·유지, ack, latch와 LLM 호출 조건은 `docs/alarm-policy.md` 3절·7절
 
 ## 조각 순서와 의존 관계
 
@@ -206,7 +203,7 @@ LED·조도 핀은 강의 `led_serial.ino`와 같게 두어 강의 코드를 그
 - [ ] 담당(A·B·C, 4인이면 D) 이름을 [일정과 담당](#일정과-담당-123-기준-발표는-16주차) 표에 기입
 - **결과:** `docs/parts.md` (구매·대여 내역, 보고서 3장)
 
-### 1. [공통] 저장소 뼈대 + 스키마 + 경보 단계표 — **이미 있음 (`slice1-schema-policy`), 위 표대로 수정**
+### 1. [공통] 저장소 뼈대 + 스키마 + 경보 단계표 — **위 표대로 반영, 팀 확인 전**
 - **파일:** `tools/schema.json`, `docs/alarm-policy.md`(위 단계표), `requirements.txt`, `README.md`(안내문 7.2의 8개 절 제목), `docs/ai-usage.md`, `docs/course-mapping.md`, `NOTICE`, `.gitignore`(`*.gguf *.engine *.onnx *.mp4 *.jpg`), 디렉터리 `firmware/ vision/ llm/ agent/ dataset/ notebooks/ scripts/ tests/`
 - **검증:** 단계표의 모든 줄이 스키마에 있는 함수만 씀. 스키마가 바뀌면 2·3·7~12를 다시 해야 하므로 팀 전원 확인 후 확정
 
@@ -221,9 +218,10 @@ LED·조도 핀은 강의 `led_serial.ino`와 같게 두어 강의 코드를 그
 - **출발:** `ble_imu.ino`(수정 없음), `ble_common.py`, `imu_tilt.py`, 과제 3 흔들림
 - **파일:** `firmware/ble_imu/`(복사본), `agent/ble_imu_link.py`, `tests/test_ble_imu_link.py`
 - **변경:** 허리 벨트에 보드 + 보조배터리. Notify → 큐 → 최신 상태 유지
-  - `impact`: 가속도 크기가 문턱값(예: 2.5 g) 넘은 뒤 몇 초간 true
+  - `impact`: 가속도 크기가 문턱값(예: 2.5 g) 넘은 뒤 몇 초간 true. **유지 시간은 `imu_lying` 확정 시간보다 길게**(예: 확정 2초면 유지 5초) — 충격 직후 누움이 확정될 때까지 `impact`가 남아 있어야 fall_offscreen이 맞음
   - `imu_lying`: `roll_pitch` 결과가 수평 근처로 일정 시간 이상 (히스테리시스는 `imu_tilt.py` 방식)
-  - `ack`: 자이로 크기가 문턱값(과제 3 기준값 부근)을 넘는 흔들림이 `impact` 뒤에 있으면 true
+  - `ack`: 자이로 크기가 문턱값(과제 3 기준값 부근)을 넘는 흔들림. fallen이고 `lying_level`이 short 이상이 된 뒤의 것만 인정하고 그 낙상이 끝날 때까지 유지, 단 조각 7의 60초 재확인 때 false (`impact`와 무관, 넘어지는 회전은 ack 아님). fallen·`lying_level`은 조각 7이 앎
+  - `impact` 기억 시간은 `imu_lying` 확정 시간보다 길게
   - `wearable_ok`: 마지막 패킷 1초 이내. 끊기면 보드 주소로만 재연결(백오프). seq로 손실 수 셈
 - **결과:** `python -m agent.ble_imu_link` → `{"impact":false,"imu_lying":false,"ack":false,"wearable_ok":true,"rate_hz":20.0,"lost":0}` 갱신
 - **검증:** 매트 위 넘어짐 10회 검출 수, 털썩 앉기·보드 떨어뜨리기 오탐 수, 흔들어 응답 10회 인식 수. 전원 뽑으면 1초 안에 `wearable_ok=false`. 녹화한 패킷 CSV로 판정 pytest(보드 없이)
@@ -255,13 +253,20 @@ LED·조도 핀은 강의 `led_serial.ino`와 같게 두어 강의 코드를 그
 ### 7. 센서 결합 (`get_scene`)
 - **파일:** `agent/scene.py`, `tests/test_scene.py`
 - **변경:** 6 + 3 + 2를 합쳐 스키마 모양으로
+  - fallen 진입: 카메라(급히 넘어진 뒤 누움) 또는 최근 몇 초 안의 `impact` + `imu_lying` (`people` 수와 무관)
+  - fallen 해제: (a) 카메라에 standing/sitting이 보이고 imu_lying이 false(끊김 포함)이거나, (b) 웨어러블 연결 상태에서 imu_lying이 true였다가 false로 바뀌고 카메라가 lying이 아닐 때
+  - fallen 유지: 그 밖(사람 놓침, BLE 끊김, IMU가 누움을 아직 확정하지 못한 채 카메라가 lying)에는 유지 (진입 직후 `imu_lying=false`만으로는 풀리지 않음). 카메라 standing + `imu_lying=true`인 fallen은 방문자가 서 있는 경우
+  - 사이렌: 낙상 종료만으로는 안 꺼지고 alarm_off, buzzer_off 명령, 착용자 응답(`fall_acked`)으로 꺼짐
+  - fallen이면 `lying_s`는 fallen이 된 시각부터 지난 초
+  - 응답 후 재확인: ack 뒤 60초가 지나도 fallen이면 `ack=false`, `lying_s=0`으로 되돌림
+  - 센서 이상: 카메라 standing + `imu_lying=true`가 5초 이어지면 `wearable_ok=false`로 두고 fallen 해제
 - **검증 (B2 근거):** 상황표 — 카메라 앞 넘어짐 / 카메라 밖 넘어짐 / 천천히 눕기 / 털썩 앉기 / 보드 떨어뜨림 / 어두운 곳 넘어짐 — 각 5회 이상에서 **카메라 단독 vs IMU 단독 vs 카메라+IMU+소리+조도**의 오탐·미탐 수 비교
 
-### 8. [C] LLM 함수 호출 데이터셋 — **이미 있음 (`slice9-llm-dataset`, 옛 조각 9), 주먹 사례만 바꿔 다시 생성**
+### 8. [C] LLM 함수 호출 데이터셋 — **새 규칙으로 다시 생성함, 평가셋 팀 검수 전**
 - **출발:** 슬라이스의 `llm/make_train_data.py`·`check_dataset.py`·`prompts.py` (강의 `make_train_data.py` 확장본)
 - **파일:** `llm/make_train_data.py`, `dataset/llm/train.jsonl`, `dataset/llm/eval_set.jsonl`, `dataset/llm/README.md`
 - **변경:** 강의 `messages` 형식 그대로. 세 종류 입력
-  - 이벤트: `[이벤트] 넘어짐 의심` / `[이벤트] 밤 움직임` / `[이벤트] 확인 후 20초 응답 없음` → `get_scene()` → 단계표대로. 카메라·IMU가 엇갈리는 예, `wearable_ok=false` 예, "쉬는 중 → 호출 없음" 예를 고르게
+  - 이벤트: `[이벤트] 이상 감지` 하나 → `get_scene()` → 단계표대로. 카메라 밖 낙상 예, `wearable_ok=false` 예, "쉬는 중 → 호출 없음" 예를 포함
   - 보호자 명령: "경보 꺼줘", "불 꺼", "괜찮대" 등 다양한 말투
   - 보호자 질문·잡담: "엄마 지금 어때?"(get_scene 후 요약), "오늘 날씨 어때?"(호출 없이 범위 밖 안내)
 - **결과:** train.jsonl(강의 기본 1,500개 수준), 손으로 쓴 eval_set.jsonl(학습 문장과 겹치지 않음)
@@ -282,12 +287,13 @@ LED·조도 핀은 강의 `led_serial.ino`와 같게 두어 강의 코드를 그
 - **출발:** `start_server.sh`
 - **파일:** `scripts/start_server.sh`, `docs/results.md`
 - **결과:** (2모델 × 튜닝 전/후 × Q8/Q4) 정확도 + 토큰/초 + 메모리 표, **튜닝 0.6B vs 튜닝 안 한 1.7B** 비교, **Pareto 그림**으로 시연 모델 선택 (E2 우수 구간)
+- **확인:** 평가셋 짝 문항("괜찮으셔?" 상태 확인 / "괜찮대" 경보 해제) 점수를 보고, 질문을 해제로 읽으면 전언 문장을 뺌
 - **검증:** Wi-Fi 끈 상태로 채점 완주, pose 엔진과 동시에 띄웠을 때 tegrastats 메모리
 
 ### 12. 에이전트 루프 (Perceive → Plan → Act → 보고)
 - **출발:** `fc_c_arduino_agent.py` 루프
 - **파일:** `agent/main.py`, `agent/validate.py`, `tests/test_validate.py`
-- **변경:** 감지 이벤트·보호자 입력을 LLM에 → 함수 호출은 **스키마 검증 후에만** 실행 → 결과를 돌려 보고 문장. 확인 단계 뒤 20초 타이머(Python)가 끝나면 `ack` 여부에 따라 "응답 없음" 이벤트를 보냄. 같은 이벤트 중복 경보 방지. 모든 단계 로그
+- **변경:** 감지 이벤트·보호자 입력을 LLM에 → 함수 호출은 **스키마 검증 후에만** 실행 → 결과를 돌려 보고 문장. 규칙 id가 바뀌면 `[이벤트] 이상 감지`를 보냄 (10초까지 `ack`가 없으면 `lying_level=long`이 되어 `fall_unresponsive`). latch와 LLM 호출 조건은 `docs/alarm-policy.md` 3절로 중복 경보를 막음. 모든 단계 로그
 - **검증:** 아래 시연 시나리오 4개를 실물에서 각 5회 성공 수. 스키마에 없는 함수·범위 밖 인자 거절 pytest
 
 ### 13. MQTT 보호자 알림·질문
@@ -311,11 +317,20 @@ LED·조도 핀은 강의 `led_serial.ino`와 같게 두어 강의 코드를 그
 
 ---
 
+## 한계
+
+- 소파에 털썩 눕는 동작은 낙상과 헷갈릴 수 있음
+- `night_walk`·`fall_acked`·`fall_check`·`dark_noise`가 켠 LED는 "불 꺼" 전까지 켜져 있음
+- 웨어러블이 끊기면 ack 불가
+- 응답(ack)한 뒤 60초 동안은 경보가 다시 올라가지 않음
+- 착용 센서 값은 한 사람 것이라, 여러 사람이 있을 때 누가 착용자인지 가리지 않음
+- 벽에 기대 주저앉은 채 IMU가 눕지 않으면 낙상이 풀릴 수 있음
+
 ## 시연 시나리오 (3분)
 
 1. **예방:** 조도 센서를 손으로 가려 밤으로 → 카메라 앞에서 걷기 → 무드등 켜짐
-2. **확인 후 해제:** 카메라 앞 매트에서 넘어짐 → 확인 부저 + 불 + 보호자 폰 warning → 보드를 흔들어 응답 → "본인이 괜찮다고 응답해 해제했습니다"
-3. **화면 밖 낙상:** 카메라 밖("화장실")에서 넘어지고 응답 없음 → 20초 뒤 사이렌 + 깜빡임 + 보호자 폰 emergency + LLM 보고
+2. **확인 후 해제:** 카메라 앞 매트에서 넘어짐 → 확인 부저 + 불 + 보호자 폰 warning → 확인 부저 뒤(3초 이후, 10초 전)에 보드를 흔들어 응답 → 부저 꺼짐, "착용자가 괜찮다고 응답해 부저를 껐습니다"
+3. **화면 밖 낙상:** 카메라 밖("화장실")에서 넘어지고 응답 없음 → 10초 뒤 사이렌 + 깜빡임 + 보호자 폰 emergency + LLM 보고
 4. **보호자 질문:** 폰에서 "엄마 지금 어때?" → 상황 요약 답장, "경보 꺼줘" → 모두 꺼짐
 
 시연 내내 Wi-Fi 해제(보호자 폰은 Jetson 핫스팟 또는 로컬 브로커), 옆 화면에 tegrastats와 단계별 지연 표시.
@@ -324,11 +339,11 @@ LED·조도 핀은 강의 `led_serial.ino`와 같게 두어 강의 코드를 그
 
 | 무엇 | 왜 모르나 | 조각 | 안 되면 |
 |---|---|---|---|
-| Nano 33 BLE를 기말까지 쓸 수 있는지 | 실습 키트 반납 조건 모름 | 0 | 3을 빼고 `wearable_ok=false` 고정. 화면 밖 낙상은 소리+사람 사라짐으로만 (약해짐) |
+| Nano 33 BLE를 기말까지 쓸 수 있는지 | 실습 키트 반납 조건 모름 | 0 | 3을 빼고 `wearable_ok=false` 고정. 화면 밖 낙상은 판정할 수 없음 (시연에서 뺌) |
 | 사운드 센서에 AO가 있는지 | 상품 페이지에 핀 정보 없음 | 0·2 | DO + 가변저항 문턱값으로 `loud`만 (스키마 그대로) |
 | 넘어질 때 BLE가 유지되는지 | 몸이 안테나를 가리고 충격이 큼 | 3 | `wearable_ok=false`로 카메라만 판단, 끊긴 횟수를 한계 절에 |
 | 관절 규칙이 카메라 각도에서 맞는지 | 카메라 쪽으로 누우면 몸통 선이 짧게 보임 | 6 | 카메라를 옆·약간 위에 설치, 사람 박스 비율 규칙과 함께 씀 |
-| 매트 위 "연기"로 충격 문턱값이 넘는지 | 실제 낙상보다 충격이 약할 수 있음 | 3 | 문턱값을 실측으로 낮추고 IMU 누움·카메라 `fell`과 AND로 오탐 억제 |
+| 매트 위 "연기"로 충격 문턱값이 넘는지 | 실제 낙상보다 충격이 약할 수 있음 | 3 | 문턱값을 실측으로 낮추고 IMU 누움과 AND로 오탐 억제 |
 | CSI 카메라 인식·GStreamer OpenCV | 팀 Jetson에서 안 돌려 봄 | 4 | 조교에게 설정 문의, 끝내 안 되면 USB 카메라(`vision/camera.py`의 `usb` 경로) |
 | 시연 중 다른 기기가 보드에 먼저 연결 | 보드는 central 1대와만 연결 | 3·12 | 시연 전 팀원 기기 블루투스 끔, Jetson은 보드 주소로만 연결 |
 | 카메라·보드를 발표까지 빌릴 수 있는지 | 대여 조건 모름 | 0 | 5·6의 측정을 반납 전에 끝냄 |
