@@ -1,0 +1,169 @@
+"""조각 12: 실행 전 검사(validate)와 에이전트 루프를 가짜 LLM·가짜 Arduino로 검증."""
+import json
+import random
+
+import pytest
+
+from agent import main as m
+from agent.serial_link import FakeArduino
+from agent.validate import CLEAR_WORDS, POLICY, check_command_call, check_event_call
+from llm.fc_eval import Reply, RequestFailed
+from llm.make_train_data import scene_for_rule
+
+
+def call(name, **args):
+    return {"name": name, "arguments": args}
+
+
+def scene(rule_id, **over):
+    s = scene_for_rule(random.Random(0), POLICY, rule_id)
+    s.update(over)
+    return s
+
+
+def rule_calls(rule_id):
+    return next(r["calls"] for r in POLICY["scene_rules"] if r["id"] == rule_id)
+
+
+# ---------- validate: Qwen 오답 3개를 막는가 ----------
+
+def test_blocks_siren_on_fall_wait():          # ev-fall_wait-02
+    assert check_event_call(scene("fall_wait"), [], call("notify", reason="fall_unresponsive"))
+
+
+def test_blocks_dark_noise_on_normal():        # ev-normal-04
+    assert check_event_call(scene("normal"), [], call("notify", reason="dark_noise"))
+
+
+def test_blocks_alarm_clear_on_chitchat():     # nt-03
+    assert check_command_call("오늘 좀 피곤하네", [], call("notify", reason="alarm_cleared"))
+
+
+def test_allows_policy_calls_in_order():
+    s, done = scene("fall_unresponsive"), []
+    for c in rule_calls("fall_unresponsive"):
+        assert check_event_call(s, done, c) is None
+        done.append(c)
+    assert check_event_call(s, done, call("set_led", mode="on"))      # 더 부르면 막음
+
+
+def test_rejects_bad_schema_and_unknown_tool():
+    assert check_command_call("불 꺼", [], call("set_led", mode="rainbow"))
+    assert check_command_call("문 열어", [], call("open_door"))
+
+
+def test_command_cannot_raise_alarm():
+    assert check_command_call("사이렌 울려", [], call("notify", reason="fall_unresponsive"))
+    assert check_command_call("전부 다 꺼 버려", [], call("set_led", mode="off")) is None   # led_off와 같음
+
+
+def test_clear_words_pass_every_dataset_clear_sentence():
+    texts = set()
+    for path in ["dataset/llm/train.jsonl", "dataset/llm/eval_set.jsonl"]:
+        for line in open(path, encoding="utf-8"):
+            row = json.loads(line)
+            calls = row.get("expect") or [
+                msg["tool_calls"][0]["function"] for msg in row["messages"] if msg.get("tool_calls")
+            ]
+            if {"name": "notify", "arguments": {"reason": "alarm_cleared"}} in calls:
+                texts.add(next(msg["content"] for msg in row["messages"] if msg["role"] == "user"))
+    assert len(texts) > 50
+    assert [t for t in texts if not CLEAR_WORDS.search(t)] == []
+
+
+# ---------- 루프 ----------
+
+class FakeLLM:
+    """replies를 차례로 돌려준다. 다 쓰면 호출 없이 '보고'."""
+
+    def __init__(self, *calls, fail=False):
+        self.replies = [Reply((c["name"], c["arguments"]), 0, "", None, "stop") for c in calls]
+        self.fail, self.asked = fail, 0
+
+    def ask(self, messages):
+        self.asked += 1
+        if self.fail:
+            raise RequestFailed("서버 꺼짐")
+        return self.replies.pop(0) if self.replies else Reply(None, 0, "보고", None, "stop")
+
+
+class FakeScenes:
+    def __init__(self, *scenes):
+        self.list, self.rechecked = list(scenes), 0
+
+    def scene(self):
+        return self.list[0] if len(self.list) == 1 else self.list.pop(0)
+
+    def recheck(self):
+        self.rechecked += 1
+
+
+def make(llm, *scenes, clock=lambda: 0.0):
+    ard = FakeArduino()
+    return m.Agent(llm, ard, FakeScenes(*scenes), clock=clock, log=lambda s: None), ard
+
+
+def test_blocked_event_call_runs_nothing_on_fall_wait():
+    agent, ard = make(FakeLLM(call("notify", reason="fall_unresponsive")))
+    agent.handle_event(scene("fall_wait"))
+    assert ard.sent == []
+
+
+def test_llm_stops_early_rest_is_filled_by_policy():
+    agent, ard = make(FakeLLM(call("notify", reason="fall_unresponsive")))
+    text = agent.handle_event(scene("fall_unresponsive"))
+    assert ard.sent == ["LED BLINK_FAST", "BUZZ SIREN"]
+    assert "fall_unresponsive" in text
+
+
+def test_llm_down_still_sounds_siren():
+    agent, ard = make(FakeLLM(fail=True))
+    agent.handle_event(scene("fall_unresponsive"))
+    assert ard.sent == ["LED BLINK_FAST", "BUZZ SIREN"]
+
+
+def test_chitchat_does_not_clear_siren():
+    agent, ard = make(FakeLLM(call("notify", reason="alarm_cleared"), call("set_led", mode="off")))
+    agent.buzz = "siren"
+    reply = agent.handle_command("오늘 좀 피곤하네")
+    assert ard.sent == [] and agent.buzz == "siren"
+    assert "경보 꺼줘" in reply
+
+
+def test_alarm_off_clears_latch():
+    agent, ard = make(FakeLLM(*POLICY["commands"][0]["calls"]))
+    agent.latched = "emergency"
+    agent.handle_command("경보 꺼줘")
+    assert ard.sent == ["LED OFF", "BUZZ OFF"] and agent.latched == "none"
+
+
+def test_latch_calls_llm_only_when_level_rises():
+    seq = [scene("fall_wait"), scene("fall_check"), scene("fall_check"), scene("fall_unresponsive")]
+    llm = FakeLLM()
+    agent, ard = make(llm, *seq)
+    texts = [agent.tick() for _ in seq]
+    assert [t is not None for t in texts] == [False, True, False, True]
+    assert llm.asked == 2 and agent.latched == "emergency"
+    assert ard.buzz == "SIREN"
+
+
+def test_ack_then_recheck_after_60s():
+    t = [0.0]
+    acked = scene("fall_acked")
+    agent, ard = make(FakeLLM(), acked, clock=lambda: t[0])
+    agent.latched = "warning"
+    assert agent.tick() is not None and agent.latched == "none"   # fall_acked: 부저 끔
+    assert ard.buzz == "OFF"
+    t[0] = m.RECHECK_S - 1
+    agent.tick()
+    assert agent.scenes.rechecked == 0
+    t[0] = m.RECHECK_S
+    agent.tick()
+    assert agent.scenes.rechecked == 1
+
+
+@pytest.mark.parametrize("rule_id", ["normal", "fall_wait"])
+def test_quiet_rules_never_call_llm(rule_id):
+    llm = FakeLLM()
+    agent, ard = make(llm, scene(rule_id))
+    assert agent.tick() is None and llm.asked == 0 and ard.sent == []
