@@ -31,6 +31,9 @@ LEVELS = ["none", *NOTIFY_LEVELS]
 LATCH_LEVELS = ("warning", "emergency")
 RECHECK_S = 60
 MAX_STEPS = 4         # notify·set_led·sound_buzzer + 보고 한 번
+# LLM이 죽었을 때만 쓰는 대체 경로: 정책 예시 문장과 (띄어쓰기·문장부호 빼고) 똑같은 말만 실행
+_key = lambda s: "".join(ch for ch in s if ch.isalnum())
+EXACT_COMMANDS = {_key(ex): c for c in POLICY["commands"] for ex in c["examples"]}
 
 
 class Agent:
@@ -146,7 +149,15 @@ class Agent:
             done, reply, err = self._converse(messages, lambda d, c: check_command_call(text, d, c))
         except RequestFailed as e:
             self.log(f"LLM 실패: {e}")
-            return "지금은 명령을 처리할 수 없습니다. 잠시 뒤 다시 말해 주세요."
+            cmd = EXACT_COMMANDS.get(_key(text))
+            if cmd is None:
+                return "지금은 명령을 처리할 수 없습니다. '경보 꺼줘'처럼 정해진 말로 다시 말해 주세요."
+            results = [self.execute(c) for c in cmd["calls"]]
+            if cmd["id"] == "status":
+                s = results[0]
+                return (f"[status] 낙상 {s['fall_state']}, 사람 {s['people']}명, "
+                        f"허리 센서 {'연결' if s['wearable_ok'] else '끊김'}, {'어두움' if s['is_dark'] else '밝음'}")
+            return f"[{cmd['id']}] 정책대로 처리했습니다 ({', '.join(c['name'] for c in cmd['calls'])})."
         if err:
             reply = "무엇을 할지 확실하지 않아 실행하지 않았습니다. 경보를 끄려면 '경보 꺼줘'처럼 말해 주세요."
         self.log(f"보고 {reply}")

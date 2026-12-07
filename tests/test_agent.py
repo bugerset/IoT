@@ -122,6 +122,16 @@ def test_llm_down_still_sounds_siren():
     assert ard.sent == ["LED BLINK_FAST", "BUZZ SIREN"]
 
 
+def test_llm_down_exact_command_still_works():
+    agent, ard = make(FakeLLM(fail=True), scene("fall_unresponsive"))
+    agent.buzz, agent.latched = "siren", "emergency"
+    assert agent.handle_command("경보 꺼줘!").startswith("[alarm_off]")
+    assert ard.sent == ["LED OFF", "BUZZ OFF"] and agent.latched == "none"
+    assert agent.handle_command("지금 어때?").startswith("[status] 낙상 fallen")
+    assert "정해진 말" in agent.handle_command("경보 좀 꺼 줄래")       # 예시와 다르면 실행 안 함
+    assert ard.sent == ["LED OFF", "BUZZ OFF"]
+
+
 def test_chitchat_does_not_clear_siren():
     agent, ard = make(FakeLLM(call("notify", reason="alarm_cleared"), call("set_led", mode="off")))
     agent.buzz = "siren"
