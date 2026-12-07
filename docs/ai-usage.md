@@ -14,4 +14,5 @@
 | 조각 1·8·9 낙상 돌봄 주제로 교체 | Claude Code (Claude Sonnet 5.5) | 정책·스키마·장면 검사, 학습 데이터 생성기, 평가셋 72문항, 테스트, 문서를 새 주제로 수정 | check_policy·check_dataset·pytest로 확인. **평가셋 팀 검수 전** |
 | 조각 3 BLE 허리 IMU 판정 | Claude Code (Claude Opus 5.5) | `agent/ble_imu_link.py` 판정 로직(충격·누움·ack·연결)과 가짜 패킷 테스트 15개 작성 | 선 자세에서 보드가 세워져 있어 roll/pitch 대신 "기준 자세와의 각도"로 바꿈, 넘어지는 회전이 ack로 잡히지 않게 충격 후 2초 무시, 수신율 계산의 1초 창 경계 오류를 테스트로 발견·수정. **문턱값은 실측 전** |
 | 조각 2 Arduino 펌웨어·Serial 드라이버 | Claude Code (Claude Opus 5.5) | 강의 led_serial 프로토콜을 확장한 `home.ino`(LED·Low 트리거 부저·조도·소리), `serial_link.py`의 Arduino·FakeArduino, 테스트 작성 | 가짜 장치 pytest로 확인. **펌웨어 컴파일·실물 동작은 키트 수령 후** |
+| 조각 13 MQTT 보호자 링크 | Claude Code (Claude Opus 5.5) | 12주차 Lab2 방식으로 `agent/mqtt_link.py`(alert·ask·reply·status LWT, 사용자 인증)와 가짜 클라이언트 테스트 5개 작성 | 브로커가 끊겨도 예외가 현장 루프로 올라가지 않는 것과 paho 스레드의 질문을 큐로 넘기는 것을 테스트로 확인. **실제 브로커·폰 수신은 확인 전** |
 | | | | |

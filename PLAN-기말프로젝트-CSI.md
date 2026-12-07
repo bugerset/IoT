@@ -296,10 +296,10 @@ LED·조도 핀은 강의 `led_serial.ino`와 같게 두어 강의 코드를 그
 - **변경:** 감지 이벤트·보호자 입력을 LLM에 → 함수 호출은 **스키마 검증 후에만** 실행 → 결과를 돌려 보고 문장. 규칙 id가 바뀌면 `[이벤트] 이상 감지`를 보냄 (10초까지 `ack`가 없으면 `lying_level=long`이 되어 `fall_unresponsive`). latch와 LLM 호출 조건은 `docs/alarm-policy.md` 3절로 중복 경보를 막음. 모든 단계 로그
 - **검증:** 아래 시연 시나리오 4개를 실물에서 각 5회 성공 수. 스키마에 없는 함수·범위 밖 인자 거절 pytest
 
-### 13. MQTT 보호자 알림·질문
+### 13. MQTT 보호자 알림·질문 — **링크·테스트 있음, 에이전트 연결은 #30 머지 뒤**
 - **출발:** `mqtt_bridge.py` (토픽·LWT)
 - **파일:** `agent/mqtt_link.py`
-- **변경:** `aiot-hs/<팀>/guardian/alert`(Jetson → 폰), `aiot-hs/<팀>/guardian/ask`(폰 → Jetson, "지금 어때?"·"경보 꺼줘"), `status`(LWT). 매핑표에 Edge AI 보안을 넣으려면 Jetson에 로컬 mosquitto + 사용자 인증
+- **변경:** `aiot-hs/<팀>/guardian/alert`(Jetson → 폰), `aiot-hs/<팀>/guardian/ask`(폰 → Jetson, "지금 어때?"·"경보 꺼줘"), `reply`(Jetson → 폰, 질문의 답), `status`(LWT). 매핑표에 Edge AI 보안을 넣으려면 Jetson에 로컬 mosquitto + 사용자 인증
 - **검증:** 폰에서 emergency 수신, 폰에서 질문 → 요약 답장. 브로커가 끊겨도 현장 경보 루프는 계속 (FAQ Q3)
 
 ### 14. 전체 성능 측정
