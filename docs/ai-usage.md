@@ -13,4 +13,5 @@
 | 주제 변경(낙상 돌봄) 계획·문서 갱신 | Claude Code (Claude Opus 5.5) | 팀원 계획(PR #19)을 바탕으로 README·매핑표·정책 문서 안내 갱신 | check_policy·pytest로 문서 변경이 정책 검사를 깨지 않는지 확인 |
 | 조각 1·8·9 낙상 돌봄 주제로 교체 | Claude Code (Claude Sonnet 5.5) | 정책·스키마·장면 검사, 학습 데이터 생성기, 평가셋 72문항, 테스트, 문서를 새 주제로 수정 | check_policy·check_dataset·pytest로 확인. **평가셋 팀 검수 전** |
 | 조각 3 BLE 허리 IMU 판정 | Claude Code (Claude Opus 5.5) | `agent/ble_imu_link.py` 판정 로직(충격·누움·ack·연결)과 가짜 패킷 테스트 15개 작성 | 선 자세에서 보드가 세워져 있어 roll/pitch 대신 "기준 자세와의 각도"로 바꿈, 넘어지는 회전이 ack로 잡히지 않게 충격 후 2초 무시, 수신율 계산의 1초 창 경계 오류를 테스트로 발견·수정. **문턱값은 실측 전** |
+| 조각 2 Arduino 펌웨어·Serial 드라이버 | Claude Code (Claude Opus 5.5) | 강의 led_serial 프로토콜을 확장한 `home.ino`(LED·Low 트리거 부저·조도·소리), `serial_link.py`의 Arduino·FakeArduino, 테스트 작성 | 가짜 장치 pytest로 확인. **펌웨어 컴파일·실물 동작은 키트 수령 후** |
 | | | | |

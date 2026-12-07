@@ -210,7 +210,7 @@ LED·조도 핀은 강의 `led_serial.ino`와 같게 두어 강의 코드를 그
 ### 2. [A] Arduino 펌웨어 + Serial 드라이버
 - **출발:** `led_serial.ino`, `light_filter.py`, `fc_c`의 `Arduino`·`FakeArduino`
 - **파일:** `firmware/home/home.ino`, `agent/serial_link.py`, `tests/test_serial_link.py`
-- **변경:** 명령 `LED OFF|ON|BLINK_SLOW|BLINK_FAST`, `BUZZ OFF|SHORT|SIREN`(**Low 트리거**: LOW가 울림), `READ` → `{"lux":312,"loud":1}`. 부저·깜빡임 패턴은 `millis()`로 돌려 Serial 응답이 막히지 않게. 소리는 짧은 창(예: 200 ms) 안에 한 번이라도 넘으면 `loud`
+- **변경:** 명령 `LED OFF|ON|BLINK_SLOW|BLINK_FAST`, `BUZZ OFF|SHORT|SIREN`(**Low 트리거**: LOW가 울림), `READ` → `{"light":312,"loud":1}`(키 이름은 장면 필드와 같게). 부저·깜빡임 패턴은 `millis()`로 돌려 Serial 응답이 막히지 않게. 소리는 마지막 `READ` 이후 한 번이라도 큰 소리였으면 `loud`(READ 때 지움 → 폴링 사이의 "쿵"도 잡음). 조도 `is_dark`는 이동평균 + hysteresis(`dark_below` 아래면 어두움, +20 넘어야 밝음)
 - **결과:** `python -m agent.serial_link BUZZ SIREN` → 부저 + `ACK`
 - **검증:** 실물에서 명령 전부 동작, 가짜 장치 pytest(모르는 명령 → `ERR`)
 
