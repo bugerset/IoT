@@ -2,8 +2,8 @@
 
 | 강좌 주제 | 적용 위치(파일·조각) | 적용 이유 | 상태 |
 |---|---|---|---|
-| Serial 통신 (Lab.1) | 조각 2: `firmware/home/home.ino`, `agent/serial_link.py` | Jetson과 Arduino가 LED·부저 명령과 조도·소리 값을 주고받고, 조도는 이동평균·소리는 시간 창 최댓값으로 걸러 냄 | 계획 |
-| BLE (15주차) | 조각 3: `agent/ble_imu_link.py` | 카메라를 달 수 없는 화장실·침실을 메우기 위해 허리 IMU 값을 BLE Notify로 받아 충격·누움·흔들어 응답을 판정 | 계획 |
+| Serial 통신 (Lab.1) | 조각 2: `firmware/home/home.ino`, `agent/serial_link.py` | Jetson과 Arduino가 LED·부저 명령과 조도·소리 값을 주고받고, 조도는 이동평균·hysteresis, 소리는 READ 사이 래치로 걸러 냄 | 진행 중 (가짜 장치 테스트 `tests/test_serial_link.py`, 실물·컴파일 전) |
+| BLE (15주차) | 조각 3: `agent/ble_imu_link.py`, `tests/test_ble_imu_link.py` | 카메라를 달 수 없는 화장실·침실을 메우기 위해 허리 IMU 값(Notify, 20 byte, 20 Hz)을 받아 충격·누움·흔들어 응답(ack)·연결 상태를 판정. 판정 방식은 15주차 Part D hysteresis와 과제 3 흔들림 감지를 씀 | 진행 중 (판정 코드·가짜 패킷 테스트, 문턱값 실측 전) |
 | MQTT (Lab.2) | 조각 13: `agent/mqtt_link.py` | `notify()` 알림을 휴대폰으로 보내고 원격 명령("경보 꺼줘")을 받음 | 계획 |
 | Function Calling I | `tools/schema.json` (조각 1), 조각 12: `agent/main.py` | LLM에 줄 도구 4개를 정의하고 llama-server 함수 호출과 연동 | 진행 중 (조각 1: 낙상 돌봄 스키마·규칙 반영, 팀 확인 전) |
 | Function Calling II · Fine-tuning | 조각 8: `llm/make_train_data.py`, 조각 9: `llm/fc_eval.py`, 조각 10: `llm/finetune.py`, `notebooks/finetune_colab.ipynb`, 조각 11: `scripts/start_server.sh` | 팀 데이터셋으로 Qwen3 0.6B(LoRA)와 FunctionGemma 270M(전체 학습)을 튜닝하고 GGUF로 변환해 Jetson에서 재채점 | 진행 중 (조각 8: 낙상 돌봄 데이터 재생성, 평가셋 팀 검수 전. 조각 9: 채점 코드 있음, 실제 모델 평가 전. 조각 10: 노트북 작성, Colab 실행 전) |

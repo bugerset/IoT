@@ -210,7 +210,7 @@ LED·조도 핀은 강의 `led_serial.ino`와 같게 두어 강의 코드를 그
 ### 2. [A] Arduino 펌웨어 + Serial 드라이버
 - **출발:** `led_serial.ino`, `light_filter.py`, `fc_c`의 `Arduino`·`FakeArduino`
 - **파일:** `firmware/home/home.ino`, `agent/serial_link.py`, `tests/test_serial_link.py`
-- **변경:** 명령 `LED OFF|ON|BLINK_SLOW|BLINK_FAST`, `BUZZ OFF|SHORT|SIREN`(**Low 트리거**: LOW가 울림), `READ` → `{"lux":312,"loud":1}`. 부저·깜빡임 패턴은 `millis()`로 돌려 Serial 응답이 막히지 않게. 소리는 짧은 창(예: 200 ms) 안에 한 번이라도 넘으면 `loud`
+- **변경:** 명령 `LED OFF|ON|BLINK_SLOW|BLINK_FAST`, `BUZZ OFF|SHORT|SIREN`(**Low 트리거**: LOW가 울림), `READ` → `{"light":312,"loud":1}`(키 이름은 장면 필드와 같게). 부저·깜빡임 패턴은 `millis()`로 돌려 Serial 응답이 막히지 않게. 소리는 마지막 `READ` 이후 한 번이라도 큰 소리였으면 `loud`(READ 때 지움 → 폴링 사이의 "쿵"도 잡음). 조도 `is_dark`는 이동평균 + hysteresis(`dark_below` 아래면 어두움, +20 넘어야 밝음)
 - **결과:** `python -m agent.serial_link BUZZ SIREN` → 부저 + `ACK`
 - **검증:** 실물에서 명령 전부 동작, 가짜 장치 pytest(모르는 명령 → `ERR`)
 
@@ -219,10 +219,10 @@ LED·조도 핀은 강의 `led_serial.ino`와 같게 두어 강의 코드를 그
 - **파일:** `firmware/ble_imu/`(복사본), `agent/ble_imu_link.py`, `tests/test_ble_imu_link.py`
 - **변경:** 허리 벨트에 보드 + 보조배터리. Notify → 큐 → 최신 상태 유지
   - `impact`: 가속도 크기가 문턱값(예: 2.5 g) 넘은 뒤 몇 초간 true. **유지 시간은 `imu_lying` 확정 시간보다 길게**(예: 확정 2초면 유지 5초) — 충격 직후 누움이 확정될 때까지 `impact`가 남아 있어야 fall_offscreen이 맞음
-  - `imu_lying`: `roll_pitch` 결과가 수평 근처로 일정 시간 이상 (히스테리시스는 `imu_tilt.py` 방식)
+  - `imu_lying`: 시작할 때 잰 **선 자세 기준 중력 방향**과의 각도가 60° 넘게 2초 → true, 40° 아래 → false (`imu_tilt.py` 방식 히스테리시스). 허리에 차면 선 자세에서 보드가 세워져 있어 `roll_pitch` 수평 판정은 안 맞음
   - `ack`: 자이로 크기가 문턱값(과제 3 기준값 부근)을 넘는 흔들림. fallen이고 `lying_level`이 short 이상이 된 뒤의 것만 인정하고 그 낙상이 끝날 때까지 유지, 단 조각 7의 60초 재확인 때 false (`impact`와 무관, 넘어지는 회전은 ack 아님). fallen·`lying_level`은 조각 7이 앎
   - `impact` 기억 시간은 `imu_lying` 확정 시간보다 길게
-  - `wearable_ok`: 마지막 패킷 1초 이내. 끊기면 보드 주소로만 재연결(백오프). seq로 손실 수 셈
+  - `wearable_ok`: 마지막 패킷 1초 이내. 끊기면 보드 주소로만 재연결(백오프). seq로 손실 수 셈. 끊기면 `impact`·`imu_lying`은 false, **`ack`는 유지**(재확인 `request_ack` 때 false)
 - **결과:** `python -m agent.ble_imu_link` → `{"impact":false,"imu_lying":false,"ack":false,"wearable_ok":true,"rate_hz":20.0,"lost":0}` 갱신
 - **검증:** 매트 위 넘어짐 10회 검출 수, 털썩 앉기·보드 떨어뜨리기 오탐 수, 흔들어 응답 10회 인식 수. 전원 뽑으면 1초 안에 `wearable_ok=false`. 녹화한 패킷 CSV로 판정 pytest(보드 없이)
 - **보안(E4):** 보드는 누구의 연결이든 받음(15주차 과제 6) → Jetson은 고정 주소로만 연결, 페어링·암호화는 한계 절에

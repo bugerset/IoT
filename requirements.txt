@@ -1,2 +1,4 @@
 jsonschema>=4.18,<5
 pytest>=7,<9
+bleak>=0.22  # 조각 3 실물 보드 연결 (테스트·CSV 재생에는 필요 없음)
+pyserial>=3.5  # 조각 2 실물 Arduino 연결 (테스트에는 필요 없음)
