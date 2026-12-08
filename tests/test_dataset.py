@@ -362,6 +362,23 @@ def test_fall_report_says_off_camera_only_when_nobody_is_seen(
     assert seen == {True, False}
 
 
+# 웨어러블 끊김 문장은 낙상(fall_) 보고에서 끊긴 장면일 때만. 네 경우가 다 나왔는지도 확인
+def test_report_says_wearable_lost_only_in_fall_reports(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    out, _ = run_make(tmp_path, capsys, n=800)
+    seen = set()
+    for row in read_rows(out):
+        if kind_of(row) != "event" or row["messages"][-1].get("tool_calls"):
+            continue
+        scene = json.loads(row["messages"][3]["content"])
+        fall = match_rule(scene, POLICY)["id"].startswith("fall_")
+        lost = not scene["wearable_ok"]
+        assert ("웨어러블 연결" in row["messages"][-1]["content"]) is (fall and lost)
+        seen.add((fall, lost))
+    assert seen == {(True, True), (True, False), (False, True), (False, False)}
+
+
 # [검사기] 정상 행은 통과한다. 아래 broken_* 는 정상 행의 한 곳만 틀리게 만든 것이다.
 def test_good_rows_pass(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     train = write_jsonl(tmp_path / "train.jsonl", good_rows())

@@ -1,4 +1,4 @@
-# llm/fc_eval.py 테스트. 가짜 llama-server(http.server, 포트 0)로만 채점한다. 실제 서버와 모델은 쓰지 않는다.
+# llm/fc_eval.py 테스트. 가짜 llama-server(http.server, 포트 0)나 가짜 client 로만 채점한다. 실제 서버와 모델은 쓰지 않는다.
 #
 # 구조: 테스트마다 FakeServer(가짜 서버)를 띄우고, "요청이 오면 무슨 답을 줄지"를 함수(respond)로 정한다.
 #   oracle      정답지를 보고 늘 정답을 말하는 서버 (평가기가 만점을 주는지 확인)
@@ -187,6 +187,43 @@ def test_oracle_server_gets_everything_right(tmp_path: Path) -> None:
     assert report["combo_accuracy"] == 1.0
     assert report["no_call_accuracy"] == 1.0
     assert all(not r["full"]["hit_max_steps"] for r in report["items"])
+
+
+# HTTP 없이 oracle 의 답을 바로 돌려주는 가짜 client
+class OracleClient:
+    def __init__(self) -> None:
+        self.seconds = 0.0
+        self.requests = 0
+        self.truncated = 0
+        self.rates: list[float] = []
+
+    def ask(self, messages: list[Json]) -> fc_eval.Reply:
+        self.requests += 1
+        return fc_eval.parse_reply(oracle({"messages": messages}), 0.0)
+
+
+# client 를 주면 서버(여기선 꺼진 주소)를 안 쓰고도 정답 서버와 같은 점수, 같은 요청 수
+def test_given_client_scores_like_the_oracle_server(tmp_path: Path) -> None:
+    with serving(respond_with(oracle)) as server:
+        _, by_server = run(tmp_path, server.url, EVAL_ITEMS)
+        requests = len(server.bodies)
+    client = OracleClient()
+    by_client = fc_eval.evaluate(
+        EVAL_ITEMS,
+        url=closed_port_url(),
+        tag="t",
+        eval_path="x",
+        timeout=5,
+        max_steps=6,
+        verbose=False,
+        tools=TOOLS,
+        policy=POLICY,
+        client=client,
+    )
+    for key in ("n", "next", "full", "combo_accuracy", "no_call_accuracy", "truncated"):
+        assert by_client[key] == by_server[key]
+    assert by_client["full"]["accuracy"] == 1.0
+    assert client.requests == requests
 
 
 # 문장으로만 답하는 서버: 호출이 필요 없는 19문항만 ok, 나머지 53문항은 no_call
