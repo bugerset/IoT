@@ -28,3 +28,7 @@ results_*.json
 .vscode/
 *.egg-info/
 colab_bundle.zip
+*_calib.cache
+calib_frames/
+models/
+clips/
