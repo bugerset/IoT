@@ -31,8 +31,13 @@ Jetson Orin Nano 한 대에서 CSI 카메라와 허리 IMU로 어르신의 낙�
 
 ## 3. 전문가 모델 준비
 
-- [ ] 모델 파일 다운로드 경로 (조각 5에서 작성)
-- [ ] ONNX 변환 · TensorRT 엔진 빌드 명령 (조각 5에서 작성)
+- [x] 모델 파일 다운로드 경로
+  - `yolo11n-pose.pt`(사전학습, COCO 관절 17개)는 `yolo export` 실행 시 ultralytics가 자동으로 내려받습니다. 엔진·ONNX는 `models/`에 생성되며 저장소에 올리지 않습니다.
+- [x] ONNX 변환 · TensorRT 엔진 빌드 명령 (Jetson 실행 전, 상세는 `docs/camera-setup.md`)
+  ```bash
+  sudo nvpmodel -m 0 && sudo jetson_clocks
+  scripts/build_engines.sh        # ONNX 내보내기 → INT8 캘리브레이션 프레임 촬영 → FP32/FP16/INT8 엔진
+  ```
 
 ## 4. LLM Fine-tuning (Colab)
 
@@ -63,6 +68,8 @@ Jetson Orin Nano 한 대에서 CSI 카메라와 허리 IMU로 어르신의 낙�
 
 - [ ] 테스트 시나리오: 입력(센서 조건/명령) -> 전문가 모델 결과 -> 기대 함수 호출 -> 기대 동작 (조각 12에서 작성)
 - [ ] 튜닝 전후 비교, FP32/FP16/INT8 정밀도별 추론 지연시간 측정 스크립트 실행법과 기대 결과 (조각 5·11에서 작성)
+  - pose 정밀도별 측정: `python3 -m vision.bench_pose models/yolo11n-pose_{fp32,fp16,int8}.engine --frames <영상> --clips "clips/*.mp4"` (`docs/camera-setup.md` §6). Jetson 측정 전
+  - 낙상 규칙 채점: `python3 -m vision.detector --eval "dataset/falls/*.csv"` (§5)
 
 ## 8. 팀원 및 역할
 
