@@ -160,6 +160,34 @@ def replay_csv(path: str, calib_s: float = 0.0):
         yield t, state.snapshot(t)
 
 
+class ImuPacketHandler:
+    """BLE 패킷 한 개 처리: decode → 기준 자세 모으기·확정 → state.feed.
+    기준 창은 처음 받은 패킷 시각부터 calib_s. 한 번 확정하면 재연결해도 다시 잡지 않는다."""
+
+    def __init__(self, state: ImuState, calib_s: float):
+        self.state, self.calib_s = state, calib_s
+        self.first_t: float | None = None
+        self.calib: list = []
+        self.calibrated = False
+
+    def handle(self, data: bytes, now: float) -> None:
+        seq, accel, gyro, _ = decode_imu(data)
+        if not self.calibrated:
+            if self.first_t is None:
+                # 창의 시작을 프로그램 시작이 아니라 첫 패킷 시각으로 잡는다
+                # (연결이 calib_s보다 늦으면 창이 이미 지나 있어 기준을 영영 못 잡던 문제)
+                self.first_t = now
+            if now - self.first_t < self.calib_s:
+                self.calib.append(accel)             # 창 안: 바로 선 자세 샘플 모으기
+            else:
+                # 창이 끝난 첫 패킷에서 한 번만 확정. 이후엔 calibrated라 다시 안 들어옴
+                # (재연결·늦게 온 패킷의 누운 자세가 기준에 섞이지 않게)
+                self.state.calibrate(self.calib)
+                self.calibrated = True
+                print(f"[imu] 기준 자세 {tuple(round(x, 2) for x in self.state.upright)}")
+        self.state.feed(seq, accel, gyro, now)
+
+
 async def run(addr: str | None, name: str | None, calib_s: float,
               state: ImuState | None = None, verbose: bool = True) -> None:
     """실물 보드: 주소(없으면 이름)로만 연결, 끊기면 백오프로 재연결. verbose면 0.5초마다 상태 출력.
@@ -167,31 +195,23 @@ async def run(addr: str | None, name: str | None, calib_s: float,
     from bleak import BleakClient, BleakScanner      # 테스트·CSV 재생에는 bleak가 필요 없게
 
     state, backoff = state or ImuState(), 1.0
-    calib: list = []
-    t0 = time.monotonic()
+    handler = ImuPacketHandler(state, calib_s)
 
     def on_notify(_sender, data):
-        seq, accel, gyro, _ = decode_imu(bytes(data))
-        now = time.monotonic()
-        if now - t0 < calib_s:
-            calib.append(accel)
-        elif calib:
-            state.calibrate(calib)
-            calib.clear()
-            print(f"[imu] 기준 자세 {tuple(round(x, 2) for x in state.upright)}")
-        state.feed(seq, accel, gyro, now)
+        handler.handle(bytes(data), time.monotonic())
 
     while True:
-        device = (await BleakScanner.find_device_by_address(addr, timeout=10.0) if addr
-                  else await BleakScanner.find_device_by_name(name, timeout=10.0))
-        if device is None:
-            print(f"[ble] 못 찾음, {backoff:.0f}초 뒤 다시")
-            if verbose:
-                print(state.snapshot(time.monotonic()))
-            await asyncio.sleep(backoff)
-            backoff = min(backoff * 2, 16.0)
-            continue
         try:
+            # 스캔도 try 안에: 블루투스 꺼짐·권한 오류로 스캔이 예외를 던져도 스레드가 죽지 않고 백오프로 재시도
+            device = (await BleakScanner.find_device_by_address(addr, timeout=10.0) if addr
+                      else await BleakScanner.find_device_by_name(name, timeout=10.0))
+            if device is None:
+                print(f"[ble] 못 찾음, {backoff:.0f}초 뒤 다시")
+                if verbose:
+                    print(state.snapshot(time.monotonic()))
+                await asyncio.sleep(backoff)
+                backoff = min(backoff * 2, 16.0)
+                continue
             async with BleakClient(device) as client:
                 await client.start_notify(UUID_IMU, on_notify)
                 print(f"[ble] 연결됨 {device.address}. 처음 {calib_s:.0f}초는 바로 선 자세로")
@@ -200,8 +220,10 @@ async def run(addr: str | None, name: str | None, calib_s: float,
                     await asyncio.sleep(0.5)
                     if verbose:
                         print(state.snapshot(time.monotonic()))
-        except Exception as e:                      # 연결 실패·끊김 → 재연결
+        except Exception as e:                      # 스캔 오류·연결 실패·끊김 → 백오프 뒤 재시도
             print(f"[ble] 끊김: {e}")
+            await asyncio.sleep(backoff)
+            backoff = min(backoff * 2, 16.0)
 
 
 def start_thread(addr: str | None, name: str | None, calib_s: float, state: ImuState) -> None:

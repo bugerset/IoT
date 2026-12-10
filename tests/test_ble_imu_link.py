@@ -218,3 +218,48 @@ def test_request_ack_without_impact(f):
     f.secs(LIE, 3)
     f.s.request_ack(f.t)
     assert shake_twice(f)["ack"]
+
+
+# ---------- BLE 패킷 처리: 기준 자세는 첫 패킷 시각부터 calib_s ----------
+
+# 가속도(g) -> BLE 패킷 바이트 (accel만 채우고 gyro·mag는 0)
+def _pkt(seq, accel):
+    return struct.pack("<H9h", seq % 65536, *(round(x * 1000) for x in accel), 0, 0, 0, 0, 0, 0)
+
+
+# 패킷을 DT 간격으로 흘려 보내는 가짜 BLE 링크. t0가 시작 시각(크게 잡으면 늦게 연결된 상황)
+class Link:
+    def __init__(self, t0, calib_s=2.0):
+        self.state = ImuState()
+        self.h = m.ImuPacketHandler(self.state, calib_s)
+        self.seq, self.t = 0, t0
+
+    def secs(self, accel, s):
+        for _ in range(round(s / DT)):
+            self.h.handle(_pkt(self.seq, accel), self.t)
+            self.seq += 1
+            self.t += DT
+        return self.state.snapshot(self.t - DT)
+
+
+def test_late_first_packet_still_gets_calibration_window():
+    link = Link(t0=5000.0)                       # 시작 시각이 커도(연결이 늦어도) 창은 첫 패킷부터
+    link.secs(STAND, 2.0)
+    assert link.secs(STAND, 3.0)["imu_lying"] is False
+    assert link.secs(LIE, 3.0)["imu_lying"] is True
+
+
+def test_packets_after_window_do_not_mix_into_baseline():
+    link = Link(t0=5000.0)
+    link.secs(STAND, 2.0)
+    link.secs(LIE, 3.0)                          # 창이 끝난 뒤의 누운 자세는 기준에 안 섞임
+    assert angle_deg(link.state.upright, STAND) == pytest.approx(0, abs=1)
+
+
+def test_reconnect_does_not_recalibrate():
+    link = Link(t0=5000.0)
+    link.secs(STAND, 3.0)
+    link.t += 60.0                               # 끊겼다 60초 뒤 재연결
+    link.secs(LIE, 3.0)
+    assert angle_deg(link.state.upright, STAND) == pytest.approx(0, abs=1)
+    assert link.state.snapshot(link.t - DT)["imu_lying"] is True
