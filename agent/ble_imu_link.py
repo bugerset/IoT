@@ -160,11 +160,13 @@ def replay_csv(path: str, calib_s: float = 0.0):
         yield t, state.snapshot(t)
 
 
-async def run(addr: str | None, name: str | None, calib_s: float) -> None:
-    """실물 보드: 주소(없으면 이름)로만 연결, 끊기면 백오프로 재연결. 0.5초마다 상태 출력."""
+async def run(addr: str | None, name: str | None, calib_s: float,
+              state: ImuState | None = None, verbose: bool = True) -> None:
+    """실물 보드: 주소(없으면 이름)로만 연결, 끊기면 백오프로 재연결. verbose면 0.5초마다 상태 출력.
+    state를 넘기면 그 ImuState에 넣는다 (에이전트 실행 모드가 같은 객체로 장면을 만듦)."""
     from bleak import BleakClient, BleakScanner      # 테스트·CSV 재생에는 bleak가 필요 없게
 
-    state, backoff = ImuState(), 1.0
+    state, backoff = state or ImuState(), 1.0
     calib: list = []
     t0 = time.monotonic()
 
@@ -184,7 +186,8 @@ async def run(addr: str | None, name: str | None, calib_s: float) -> None:
                   else await BleakScanner.find_device_by_name(name, timeout=10.0))
         if device is None:
             print(f"[ble] 못 찾음, {backoff:.0f}초 뒤 다시")
-            print(state.snapshot(time.monotonic()))
+            if verbose:
+                print(state.snapshot(time.monotonic()))
             await asyncio.sleep(backoff)
             backoff = min(backoff * 2, 16.0)
             continue
@@ -195,9 +198,17 @@ async def run(addr: str | None, name: str | None, calib_s: float) -> None:
                 backoff = 1.0
                 while client.is_connected:
                     await asyncio.sleep(0.5)
-                    print(state.snapshot(time.monotonic()))
+                    if verbose:
+                        print(state.snapshot(time.monotonic()))
         except Exception as e:                      # 연결 실패·끊김 → 재연결
             print(f"[ble] 끊김: {e}")
+
+
+def start_thread(addr: str | None, name: str | None, calib_s: float, state: ImuState) -> None:
+    """BLE 수신을 데몬 스레드에서 돌린다. 시각은 time.monotonic (Scene 기본 시계와 같아야 함)."""
+    import threading
+    threading.Thread(target=lambda: asyncio.run(run(addr, name, calib_s, state, verbose=False)),
+                     daemon=True, name="ble-imu").start()
 
 
 def main() -> None:

@@ -2,6 +2,10 @@
 
   python -m agent.main --scenes demo.jsonl --fake-arduino          # 장면 JSON 한 줄씩 재생 (카메라·센서 결합 전)
   python -m agent.main --say "경보 꺼줘" --fake-arduino            # 명령 하나
+  python -m agent.main --live --camera yolo11n-pose_fp16.engine --imu-addr AA:BB:..
+      --mqtt-host broker.hivemq.com --team <팀> --web              # 시연: 실제 장치 전부 (빼면 그 장치 없이)
+      --web: 브라우저 시연 화면 http://<jetson>:8000 (카메라·상태·알림·명령 입력)
+      --port 를 빼면 Arduino 포트를 자동으로 찾는다. 실행 중 키보드로 친 줄과 보호자 폰(MQTT ask)의 말은 명령으로 처리한다
   (--url 기본 http://localhost:8080 = llama-server)
 
 흐름 (docs/alarm-policy.md 3·4절)
@@ -180,6 +184,92 @@ class ReplayScenes:
         print("(재생 중이라 재확인은 기록만)")
 
 
+def run_live(agent: Agent, inputs, period: float = 0.5, ticks: int | None = None,
+             sleep: Callable[[float], None] = time.sleep, log: Callable[[str], None] = print) -> None:
+    """시연 루프: period마다 tick, 그 사이 들어온 명령 처리. inputs = [(꺼내기() -> [말], 답하기(문장))].
+    장치 오류 하나로 시연이 멈추지 않게 tick·명령의 예외는 로그만 남기고 다음으로 넘어간다."""
+    n = 0
+    while ticks is None or n < ticks:
+        start = time.monotonic()
+        try:
+            agent.tick()
+        except Exception as e:                                     # Serial 시간 초과 등
+            log(f"[오류] tick: {type(e).__name__}: {e}")
+        for pull, reply in inputs:
+            for text in pull():
+                log(f"[명령] {text}")
+                try:
+                    reply(agent.handle_command(text))
+                except Exception as e:
+                    log(f"[오류] 명령: {type(e).__name__}: {e}")
+        n += 1
+        sleep(max(0.0, period - (time.monotonic() - start)))
+
+
+def stdin_lines():
+    """키보드로 친 줄을 모으는 스레드를 띄우고, 모인 줄을 꺼내는 함수를 돌려준다."""
+    import queue
+    import sys
+    import threading
+    q: queue.Queue[str] = queue.Queue()
+    threading.Thread(target=lambda: [q.put(line.strip()) for line in sys.stdin if line.strip()],
+                     daemon=True, name="stdin").start()
+
+    def pull() -> list[str]:
+        out = []
+        while not q.empty():
+            out.append(q.get_nowait())
+        return out
+    return pull
+
+
+def build_live(args) -> tuple[Agent, list]:
+    """--live: 있는 장치만 붙인다. 카메라·IMU·MQTT는 옵션을 빼면 없이 돈다 (Scene이 없는 장치를 끊김으로 봄)."""
+    from agent.scene import Scene
+    from agent.serial_link import Arduino, FakeArduino
+    arduino = FakeArduino() if args.fake_arduino else Arduino(args.port)
+    camera = imu = link = None
+    if args.camera:
+        from vision.detector import CameraDetector
+        camera = CameraDetector(args.camera, args.source)
+    if args.imu_addr or args.imu_name:
+        from agent import ble_imu_link
+        imu = ble_imu_link.ImuState()
+        ble_imu_link.start_thread(args.imu_addr, args.imu_name, args.calib, imu)
+        print(f"[imu] 연결되면 처음 {args.calib:.0f}초는 허리에 차고 바로 선 자세로")
+    dash = None
+
+    def stamp(s: str) -> None:
+        line = f"{time.strftime('%H:%M:%S')} {s}"
+        print(line)
+        if dash:
+            dash.log(line)
+
+    def notify(reason: str, level: str) -> None:
+        stamp(f"[알림 {level}] {reason}")
+        if dash:
+            dash.alert(reason, level)
+        if link:
+            link.notify(reason, level)
+
+    if args.mqtt_host:
+        from agent.mqtt_link import GuardianLink
+        link = GuardianLink(args.team, args.mqtt_host, args.mqtt_port, args.mqtt_user, args.mqtt_password, log=stamp)
+        link.start()
+    agent = Agent(Client(args.url, timeout=30, tools=TOOLS), arduino, Scene(camera, imu, arduino),
+                  notify=notify, log=stamp)
+    inputs = [(stdin_lines(), lambda r: stamp(f"[답] {r}"))]
+    if link:
+        inputs.append((link.asks, lambda r: (stamp(f"[답 → 보호자] {r}"), link.reply(r))))
+    if args.web:
+        from agent.web import Dashboard
+        dash = Dashboard(agent, camera)
+        dash.serve(args.web_port)
+        inputs.append((dash.pull, lambda r: stamp(f"[답] {r}")))
+        print(f"[web] 시연 화면 http://<이 기기 IP>:{args.web_port}  (Jetson이면 ifconfig로 IP 확인)")
+    return agent, inputs
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--url", default="http://localhost:8080")
@@ -188,7 +278,30 @@ def main() -> None:
     ap.add_argument("--period", type=float, default=0.5)
     ap.add_argument("--fake-arduino", action="store_true")
     ap.add_argument("--port")
+    ap.add_argument("--live", action="store_true", help="시연: 실제 장치로 계속 돈다")
+    ap.add_argument("--camera", help="pose 모델 (.engine/.onnx/.pt). 빼면 카메라 없이")
+    ap.add_argument("--source", default="csi")
+    ap.add_argument("--imu-addr", help="Nano 33 BLE 주소. 빼면 허리 IMU 없이")
+    ap.add_argument("--imu-name")
+    ap.add_argument("--calib", type=float, default=2.0, help="IMU 기준 자세를 재는 시간 [s]")
+    ap.add_argument("--mqtt-host", help="빼면 MQTT 없이 (알림은 화면에만)")
+    ap.add_argument("--mqtt-port", type=int, default=1883)
+    ap.add_argument("--mqtt-user")
+    ap.add_argument("--mqtt-password")
+    ap.add_argument("--team", default="fallcare")
+    ap.add_argument("--web", action="store_true", help="시연 화면 (브라우저)")
+    ap.add_argument("--web-port", type=int, default=8000)
     args = ap.parse_args()
+
+    if args.live:
+        agent, inputs = build_live(args)
+        print("[live] 시작 (Ctrl+C 종료). 명령은 키보드·시연 화면·보호자 폰에서")
+        try:
+            run_live(agent, inputs, args.period, log=agent.log)
+        except KeyboardInterrupt:
+            agent.arduino.set_led("off")
+            agent.arduino.sound_buzzer("off")
+        return
 
     from agent.serial_link import Arduino, FakeArduino
     arduino = FakeArduino() if args.fake_arduino else Arduino(args.port)
