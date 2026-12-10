@@ -308,7 +308,7 @@ REPORTS = {
         "이상 징후가 없어 아무 조치도 하지 않았습니다. 현재 {bright} 편입니다.",
     ],
 }
-# 착용 센서가 끊긴 장면이면 이벤트 보고 끝에 붙임
+# 착용 센서가 끊긴 장면이면 낙상 규칙(id 가 fall_ 로 시작) 보고 끝에 붙임
 WEARABLE_LOST_TEXT = "웨어러블 연결은 끊긴 상태입니다."
 
 # 상태 보고의 조도 문장 후보. {light}=조도 숫자, {bright_state}="밝습니다"/"어둡습니다"
@@ -482,7 +482,8 @@ def event_report(rng: random.Random, rule_id: str, scene: Json) -> str:
         "people_text": f"사람 {people}명이 보이는" if people else "사람이 보이지 않는",
     }
     report = rng.choice(REPORTS[rule_id]).format(**fields)
-    return report if scene["wearable_ok"] else f"{report} {WEARABLE_LOST_TEXT}"
+    lost = rule_id.startswith("fall_") and not scene["wearable_ok"]
+    return f"{report} {WEARABLE_LOST_TEXT}" if lost else report
 
 
 # 상태 질문의 답: 장면에서 읽히는 사실만 문장으로 이어 붙인다. (없는 사실은 말하지 않음)
