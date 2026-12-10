@@ -287,7 +287,7 @@ LED·조도 핀은 강의 `led_serial.ino`와 같게 두어 강의 코드를 그
 - **변경:** `MODEL_CHOICE`로 FunctionGemma(전체)·Qwen3 0.6B(LoRA) 학습 → GGUF **Q8_0과 Q4_K_M** 둘 다 (FAQ Q4, PTQ 매핑)
 - **검증:** 런타임 초기화 후 모두 실행 통과, README의 Open in Colab 링크
 
-### 11. [C] Jetson 배포 · 재채점 · 모델 선택
+### 11. [C] Jetson 배포 · 재채점 · 모델 선택 — **서버 스크립트 `scripts/start_server.sh`·README 5절 작성(12/10), Jetson 실행 전**
 - **출발:** `start_server.sh`
 - **파일:** `scripts/start_server.sh`, `docs/results.md`
 - **결과:** (2모델 × 튜닝 전/후 × Q8/Q4) 정확도 + 토큰/초 + 메모리 표, **튜닝 0.6B vs 튜닝 안 한 1.7B** 비교, **Pareto 그림**으로 시연 모델 선택 (E2 우수 구간)
