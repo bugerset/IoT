@@ -6,12 +6,18 @@ from agent.main import Agent
 from agent.scene import Scene
 from agent.serial_link import FakeArduino
 from agent.web import Dashboard
-from tests.test_agent import FakeLLM
+from llm.fc_eval import RequestFailed
+
+
+# 서버가 꺼진 상황의 LLM (ask가 항상 RequestFailed)
+class FakeLLM:
+    def ask(self, messages):
+        raise RequestFailed("서버 꺼짐")
 
 
 def test_state_and_command_roundtrip():
     ard = FakeArduino()
-    agent = Agent(FakeLLM(fail=True), ard, Scene(None, None, ard), log=lambda s: None)
+    agent = Agent(FakeLLM(), ard, Scene(None, None, ard), log=lambda s: None)
     agent.tick()
     dash = Dashboard(agent)
     dash.alert("fall_check", "warning")
