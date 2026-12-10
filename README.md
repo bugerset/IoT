@@ -62,7 +62,27 @@ Jetson Orin Nano 한 대에서 CSI 카메라와 허리 IMU로 어르신의 낙�
 
 ## 6. 실행 방법
 
-- [ ] 실행 순서와 명령어 (조각 12에서 작성)
+- [x] 시연 실행 (Jetson, 저장소 맨 위 폴더). 장치가 없으면 그 장치 없이 돌고, 화면·로그에 끊김으로 나옵니다.
+  1. 연결: Arduino Uno는 USB로 Jetson에(배선은 `docs/wiring-uno.svg`, 펌웨어 `firmware/home/home.ino`), Nano 33 BLE는 허리 벨트 파우치에 보조배터리와 함께, CSI 카메라
+  2. LLM 서버를 띄웁니다 (조각 11, 기본 주소 `http://localhost:8080`). 꺼져 있어도 경보는 정책대로 나가고, 명령은 "경보 꺼줘"처럼 정해진 말만 처리합니다.
+  3. 실행
+     ```bash
+     python3 -m agent.main --live
+     ```
+     - 기본값은 `fallcare.json`에서 읽습니다: Nano 이름 `N33-1279`(이름으로 찾아 연결, 끊기면 다시 연결), MQTT 브로커·팀(토픽 `aiot-hs/fallcare-1279/guardian/...`), 카메라 엔진 `models/yolo11n-pose_fp16.engine`(없으면 카메라 없이), 웹 화면 켬
+     - Arduino 포트는 자동으로 찾습니다. 직접 정하려면 `--port /dev/ttyACM0`
+     - 바꿀 값만 옵션으로 덮어씁니다. 장치를 빼려면 빈 값: `--camera "" --imu-name "" --mqtt-host ""`, 웹 화면 끄기 `--no-web`
+     - 브로커 사용자 인증을 쓰면 `--mqtt-user <id>`와 환경 변수 `MQTT_PASSWORD` (비밀번호는 파일에 넣지 않습니다)
+  4. Nano가 연결되면 처음 2초는 허리에 차고 바로 선 자세로 있습니다 (기준 자세 측정, `--calib`).
+  5. 시연 화면: 터미널에 찍힌 `http://<Jetson IP>:8000`을 같은 Wi-Fi의 노트북·폰 브라우저로 엽니다. 카메라(관절·자세), 지금 규칙과 경보 단계, LED·부저, 센서, 보호자 알림, 로그가 나오고, 명령 버튼·입력창으로 "경보 꺼줘" 같은 말을 보낼 수 있습니다.
+  6. 보호자 폰: MQTT 앱(안드로이드 IoT MQTT Panel, 아이폰 MQTTool 등)에서 브로커 `broker.hivemq.com:1883`, `aiot-hs/fallcare-1279/guardian/#` 구독 → 알림(`alert`)·답(`reply`)·연결 상태(`status`). 질문은 `aiot-hs/fallcare-1279/guardian/ask`에 "지금 어때?" 같은 말을 그대로 보냅니다.
+  7. 끝낼 때 `Ctrl+C` (LED·부저를 끄고 종료)
+- [x] 장비 없이 연습: `python3 -m agent.main --live --fake-arduino --imu-name "" --mqtt-host ""` → 키보드나 웹 화면으로 명령을 보내 봅니다.
+- [x] 장치별 단독 확인
+  - Arduino: `python3 -m agent.serial_link --watch` (조도·소리 값), `python3 -m agent.serial_link BUZZ SIREN`
+  - 허리 IMU: `python3 -m agent.ble_imu_link --name N33-1279`
+  - 카메라·낙상 감지: `python3 -m vision.detector --model models/yolo11n-pose_fp16.engine --source csi --web`
+  - MQTT: `python3 -m agent.mqtt_link --team fallcare-1279 --host broker.hivemq.com --test`
 
 ## 7. 검증 방법
 

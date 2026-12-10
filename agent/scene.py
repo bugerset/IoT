@@ -121,13 +121,15 @@ class Scene:
     def __init__(self, camera=None, imu=None, arduino=None, clock=time.monotonic):
         self.camera, self.imu, self.arduino, self.clock = camera, imu, arduino, clock
         self.fuser = Fuser(imu.request_ack if imu else (lambda t: None))
+        self.last: dict | None = None     # 시연 화면(web.py)이 읽는 마지막 장면
 
     def scene(self) -> dict:
         t = self.clock()
         cam = self.camera.read() if self.camera else None
         imu = self.imu.snapshot(t) if self.imu else None
         env = self.arduino.read() if self.arduino else {"light": 800, "is_dark": False, "loud": False}
-        return self.fuser.step(t, cam, imu, env)
+        self.last = self.fuser.step(t, cam, imu, env)
+        return self.last
 
     def recheck(self) -> None:
         self.fuser.recheck(self.clock())

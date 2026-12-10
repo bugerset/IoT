@@ -177,3 +177,64 @@ def test_quiet_rules_never_call_llm(rule_id):
     llm = FakeLLM()
     agent, ard = make(llm, scene(rule_id))
     assert agent.tick() is None and llm.asked == 0 and ard.sent == []
+
+
+# ---------- 실행 모드(--live) 루프: 실제 Scene + 가짜 장치 ----------
+
+def test_live_loop_fall_to_siren_then_remote_alarm_off():
+    from agent.scene import Scene
+
+    now = [0.0]
+    cam = {"people": 1, "posture": "standing", "fell": False, "conf": 0.9, "lying_s": 0.0}
+    camera = type("Cam", (), {"read": lambda self: dict(cam)})()
+    ard = FakeArduino()
+    alerts, replies, said = [], [], []
+    agent = m.Agent(FakeLLM(fail=True), ard, Scene(camera, None, ard, clock=lambda: now[0]),
+                    notify=lambda r, lv: alerts.append(r), clock=lambda: now[0], log=lambda s: None)
+    tick = lambda dt: now.__setitem__(0, now[0] + dt)
+
+    m.run_live(agent, [(lambda: [said.pop()] if said else [], replies.append)], period=0.5, ticks=4, sleep=tick)
+    cam.update(posture="lying", fell=True)
+    m.run_live(agent, [], period=0.5, ticks=1, sleep=tick)
+    cam["fell"] = False
+    m.run_live(agent, [], period=0.5, ticks=24, sleep=tick)          # 12초 누움
+    assert alerts == ["fall_check", "fall_unresponsive"] and ard.buzz == "SIREN"
+    said.append("경보 꺼줘")                                          # 보호자 폰 → MQTT ask
+    m.run_live(agent, [(lambda: [said.pop()] if said else [], replies.append)], period=0.5, ticks=1, sleep=tick)
+    assert ard.buzz == "OFF" and alerts[-1] == "alarm_cleared" and replies[0].startswith("[alarm_off]")
+
+
+def test_live_loop_survives_device_error():
+    calls, logs = [0], []
+
+    class Flaky:
+        def scene(self):
+            calls[0] += 1
+            if calls[0] == 1:
+                raise TimeoutError("Arduino 응답 없음")
+            return scene("normal")
+
+        def recheck(self):
+            pass
+
+    agent = m.Agent(FakeLLM(fail=True), FakeArduino(), Flaky(), log=lambda s: None)
+    m.run_live(agent, [], ticks=3, sleep=lambda s: None, log=logs.append)
+    assert calls[0] == 3 and "TimeoutError" in logs[0]
+
+
+def test_team_config_fills_defaults_and_cli_wins(tmp_path):
+    import argparse
+
+    cfg = json.loads((m.CONFIG).read_text(encoding="utf-8"))
+    assert cfg["imu_name"].startswith("N33-")               # 저장소의 fallcare.json 이 실제 옵션과 맞는지
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--team", default="x")
+    ap.add_argument("--web", action=argparse.BooleanOptionalAction, default=False)
+    p = tmp_path / "c.json"
+    p.write_text('{"team": "t1", "web": true}')
+    m.apply_config(ap, p)
+    assert vars(ap.parse_args([])) == {"team": "t1", "web": True}
+    assert vars(ap.parse_args(["--team", "t2", "--no-web"])) == {"team": "t2", "web": False}
+    p.write_text('{"tema": "t1"}')
+    with pytest.raises(SystemExit):
+        m.apply_config(ap, p)
