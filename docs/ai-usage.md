@@ -18,4 +18,5 @@
 | 조각 12 에이전트 루프·실행 전 검사 | Claude Code (Claude Opus 5.5) | `agent/main.py`(latch·재확인·정책 대체 실행), `agent/validate.py`, 가짜 LLM 테스트 작성. 튜닝 결과 json에서 Qwen 오답 5개를 찾아 막을 대상을 정함 | 가짜 LLM·가짜 Arduino pytest, LLM 서버 없이 장면 재생으로 정책 대체 동작 확인. **실제 GGUF·Jetson 연동 전** |
 | 조각 7 센서 결합 | Claude Code (Claude Opus 5.5) | `agent/scene.py`(카메라·허리 IMU·Arduino → 장면, alarm-policy §7 전이)와 테스트 8개 작성 | 모든 출력 장면을 valid_scene으로 검사, 확인 단계 전 흔들기가 ack로 잡히지 않는 것을 실제 ImuState로 확인. **카메라 입력(조각 6)은 PLAN 모양대로 가정, 실물 측정 전** |
 | 조각 13 MQTT 보호자 링크 | Claude Code (Claude Opus 5.5) | 12주차 Lab2 방식으로 `agent/mqtt_link.py`(alert·ask·reply·status LWT, 사용자 인증)와 가짜 클라이언트 테스트 5개 작성 | 브로커가 끊겨도 예외가 현장 루프로 올라가지 않는 것과 paho 스레드의 질문을 큐로 넘기는 것을 테스트로 확인. **실제 브로커·폰 수신은 확인 전** |
+| 조각 4·5·6 카메라·pose·낙상 감지 | Claude Code (Claude Opus 5.5) | 강의 카메라·YOLO 실습과 정밀도 실습(build_engine·eval_engine)을 바탕으로 `vision/` 모듈 5개, 엔진 빌드·카메라 점검 스크립트, 합성 관절 좌표 테스트 작성 | 같은 ONNX로 ultralytics 출력과 대조해 화면 밖 관절 좌표를 자르지 않던 차이 발견·수정. 천천히 눕기가 넘어짐으로 판정되는 오류(기준 키를 누운 박스로 덮어씀)를 테스트로 발견·수정. **Jetson·TensorRT 실행과 실측 문턱값은 미검증** |
 | | | | |
