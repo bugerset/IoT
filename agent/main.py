@@ -2,8 +2,8 @@
 
   python -m agent.main --scenes demo.jsonl --fake-arduino          # 장면 JSON 한 줄씩 재생 (카메라·센서 결합 전)
   python -m agent.main --say "경보 꺼줘" --fake-arduino            # 명령 하나
-  python -m agent.main --live --camera yolo11n-pose_fp16.engine --imu-addr AA:BB:..
-      --mqtt-host broker.hivemq.com --team <팀> --web              # 시연: 실제 장치 전부 (빼면 그 장치 없이)
+  python -m agent.main --live          # 시연: fallcare.json 의 Nano 이름·팀·브로커·카메라·web 기본값으로 전부
+      다른 값은 옵션으로 덮어씀. 장치를 빼려면 빈 값: --camera "" --imu-name "" --mqtt-host ""
       --web: 브라우저 시연 화면 http://<jetson>:8000 (카메라·상태·알림·명령 입력)
       --port 를 빼면 Arduino 포트를 자동으로 찾는다. 실행 중 키보드로 친 줄과 보호자 폰(MQTT ask)의 말은 명령으로 처리한다
   (--url 기본 http://localhost:8080 = llama-server)
@@ -23,7 +23,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import time
+from pathlib import Path
 from typing import Callable
 
 from agent.validate import POLICY, TOOLS, check_command_call, check_event_call
@@ -223,13 +225,26 @@ def stdin_lines():
     return pull
 
 
+def local_ip() -> str:
+    """같은 망에서 접속할 이 기기의 IP. 패킷은 보내지 않는다 (UDP connect는 경로만 고름)."""
+    import socket
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        try:
+            s.connect(("10.255.255.255", 1))
+            return s.getsockname()[0]
+        except OSError:
+            return "127.0.0.1"
+
+
 def build_live(args) -> tuple[Agent, list]:
     """--live: 있는 장치만 붙인다. 카메라·IMU·MQTT는 옵션을 빼면 없이 돈다 (Scene이 없는 장치를 끊김으로 봄)."""
     from agent.scene import Scene
     from agent.serial_link import Arduino, FakeArduino
     arduino = FakeArduino() if args.fake_arduino else Arduino(args.port)
     camera = imu = link = None
-    if args.camera:
+    if args.camera and not Path(args.camera).exists():
+        print(f"[camera] {args.camera} 없음 → 카메라 없이 (엔진은 scripts/build_engines.sh)")
+    elif args.camera:
         from vision.detector import CameraDetector
         camera = CameraDetector(args.camera, args.source)
     if args.imu_addr or args.imu_name:
@@ -266,8 +281,22 @@ def build_live(args) -> tuple[Agent, list]:
         dash = Dashboard(agent, camera)
         dash.serve(args.web_port)
         inputs.append((dash.pull, lambda r: stamp(f"[답] {r}")))
-        print(f"[web] 시연 화면 http://<이 기기 IP>:{args.web_port}  (Jetson이면 ifconfig로 IP 확인)")
+        print(f"[web] 시연 화면 http://{local_ip()}:{args.web_port}  (같은 Wi-Fi의 노트북·폰 브라우저로)")
     return agent, inputs
+
+
+CONFIG = Path(__file__).resolve().parent.parent / "fallcare.json"
+
+
+def apply_config(ap: argparse.ArgumentParser, path: Path = CONFIG) -> None:
+    """fallcare.json(팀 공용 기본값: Nano 이름·팀·브로커·카메라·web)을 옵션 기본값으로. 명령줄 옵션이 이김."""
+    if not path.exists():
+        return
+    cfg = json.loads(path.read_text(encoding="utf-8"))
+    known = {a.dest for a in ap._actions}
+    if unknown := set(cfg) - known:
+        raise SystemExit(f"{path.name}에 모르는 키: {sorted(unknown)} (가능: {sorted(known - {'help'})})")
+    ap.set_defaults(**cfg)
 
 
 def main() -> None:
@@ -287,10 +316,11 @@ def main() -> None:
     ap.add_argument("--mqtt-host", help="빼면 MQTT 없이 (알림은 화면에만)")
     ap.add_argument("--mqtt-port", type=int, default=1883)
     ap.add_argument("--mqtt-user")
-    ap.add_argument("--mqtt-password")
+    ap.add_argument("--mqtt-password", default=os.environ.get("MQTT_PASSWORD"), help="기본: 환경 변수 MQTT_PASSWORD")
     ap.add_argument("--team", default="fallcare")
-    ap.add_argument("--web", action="store_true", help="시연 화면 (브라우저)")
+    ap.add_argument("--web", action=argparse.BooleanOptionalAction, default=False, help="시연 화면 (브라우저), 끄기 --no-web")
     ap.add_argument("--web-port", type=int, default=8000)
+    apply_config(ap)
     args = ap.parse_args()
 
     if args.live:

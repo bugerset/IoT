@@ -220,3 +220,21 @@ def test_live_loop_survives_device_error():
     agent = m.Agent(FakeLLM(fail=True), FakeArduino(), Flaky(), log=lambda s: None)
     m.run_live(agent, [], ticks=3, sleep=lambda s: None, log=logs.append)
     assert calls[0] == 3 and "TimeoutError" in logs[0]
+
+
+def test_team_config_fills_defaults_and_cli_wins(tmp_path):
+    import argparse
+
+    cfg = json.loads((m.CONFIG).read_text(encoding="utf-8"))
+    assert cfg["imu_name"].startswith("N33-")               # 저장소의 fallcare.json 이 실제 옵션과 맞는지
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--team", default="x")
+    ap.add_argument("--web", action=argparse.BooleanOptionalAction, default=False)
+    p = tmp_path / "c.json"
+    p.write_text('{"team": "t1", "web": true}')
+    m.apply_config(ap, p)
+    assert vars(ap.parse_args([])) == {"team": "t1", "web": True}
+    assert vars(ap.parse_args(["--team", "t2", "--no-web"])) == {"team": "t2", "web": False}
+    p.write_text('{"tema": "t1"}')
+    with pytest.raises(SystemExit):
+        m.apply_config(ap, p)
