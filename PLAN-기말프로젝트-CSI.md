@@ -308,7 +308,8 @@ LED·조도 핀은 강의 `led_serial.ino`와 같게 두어 강의 코드를 그
 - **변경:** `aiot-hs/<팀>/guardian/alert`(Jetson → 폰), `aiot-hs/<팀>/guardian/ask`(폰 → Jetson, "지금 어때?"·"경보 꺼줘"), `reply`(Jetson → 폰, 질문의 답), `status`(LWT). 매핑표에 Edge AI 보안을 넣으려면 Jetson에 로컬 mosquitto + 사용자 인증
 - **검증:** 폰에서 emergency 수신, 폰에서 질문 → 요약 답장. 브로커가 끊겨도 현장 경보 루프는 계속 (FAQ Q3)
 
-### 14. 전체 성능 측정
+### 14. 전체 성능 측정 — **측정 스크립트·테스트 작성(12/10), Jetson 측정 전**
+- **실행:** `python3 scripts/measure_loop.py` → 규칙별 이벤트 처리(시작 → 부저 ACK, LLM 요청 수·시간, Serial, 정책 대체 횟수), Serial 왕복, 규칙 계산, BLE 간격·손실, tegrastats RAM·VDD_IN, Wi-Fi 상태. pose 구간은 `vision/bench_pose.py`
 - **파일:** `scripts/measure_loop.py`, `docs/results.md`
 - **변경:** 넘어짐 → 확인 부저까지 구간별(CSI 캡처 / pose / 규칙 / BLE 수신 / LLM / Serial) 지연, 전체 응답 시간, 메모리·전력. LLM 토큰 생성의 메모리 대역폭 병목을 `Jetson_roofline.md` 방식으로 한 문단
 - **검증:** 20회 이상 평균·p95, Wi-Fi 끈 상태 표기

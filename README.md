@@ -113,6 +113,7 @@ Jetson Orin Nano 한 대에서 CSI 카메라와 허리 IMU로 어르신의 낙�
 - [ ] 튜닝 전후 비교, FP32/FP16/INT8 정밀도별 추론 지연시간 측정 스크립트 실행법과 기대 결과 (조각 5·11에서 작성)
   - pose 정밀도별 측정: `python3 -m vision.bench_pose models/yolo11n-pose_{fp32,fp16,int8}.engine --frames <영상> --clips "clips/*.mp4"` (`docs/camera-setup.md` §6). Jetson 측정 전
   - 낙상 규칙 채점: `python3 -m vision.detector --eval "dataset/falls/*.csv"` (§5)
+  - 전체 루프 지연(조각 14): `sudo nvpmodel -m 0 && sudo jetson_clocks`, `scripts/start_server.sh` 뒤 `python3 scripts/measure_loop.py` → 규칙별 "시작 → 부저 ACK"·LLM·Serial 평균/p95, BLE 간격·손실, RAM·전력(tegrastats), Wi-Fi 상태. 넘어짐 → 확인 부저 = 카메라 감지(`bench_pose`) + 정책 대기 3초 + fall_check 처리 시간. Jetson 측정 전
 
 ## 8. 팀원 및 역할
 
