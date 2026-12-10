@@ -19,7 +19,7 @@ import time
 import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 
 from llm.check_dataset import check_call, read_rows
 from llm.make_train_data import call_message, tool_message, tool_result
@@ -131,6 +131,17 @@ def to_wire(messages: list[Json]) -> list[Json]:
             message["tool_call_id"] = pending
             pending = None
     return wire
+
+
+# evaluate 가 client 에 요구하는 모양 (아래 Client, llm.finetune.LocalClient).
+# ask 와 누적값 네 개만 있으면 채점할 수 있다.
+class ChatClient(Protocol):
+    seconds: float
+    requests: int
+    truncated: int
+    rates: list[float]
+
+    def ask(self, messages: list[Json]) -> Reply: ...
 
 
 # llama-server 에 요청을 보내고, 걸린 시간·요청 수·잘린 응답 수·토큰/초를 누적하는 클라이언트.
@@ -246,7 +257,7 @@ def comparable(calls: list[Json]) -> list[Json]:
 #   요청1 -> notify 호출 (first) / 가짜 결과를 붙여 요청2 -> set_led 호출 / 결과를 붙여 요청3 -> 문장 -> 끝, 호출 2개 == 정답 -> ok
 # 호출만 계속 하면 max_steps 번째 요청에서 멈춘다 (그 호출은 calls 에 넣되 실행·재요청은 안 함). 이때 hit_max_steps 가 True.
 def run_full(
-    client: Client,
+    client: ChatClient,
     item: Json,
     base: list[Json],
     first: Reply,
@@ -291,7 +302,7 @@ def run_full(
 #   sec: 이 문항에 쓴 시간(초)
 # 첫 요청부터 실패하면 next 와 full 둘 다 request_failed.
 def run_item(
-    client: Client, item: Json, params: dict[str, Json], policy: Json, max_steps: int
+    client: ChatClient, item: Json, params: dict[str, Json], policy: Json, max_steps: int
 ) -> Json:
     base = [{"role": "system", "content": SYSTEM_PROMPT}, *item["messages"]]
     start = client.seconds
@@ -388,6 +399,7 @@ def print_summary(report: Json) -> None:
 
 
 # [전체 평가] 문항들을 차례로 평가하고 보고서(dict)를 만든다. 서버 주소, tools, policy 는 밖에서 받는다.
+# client 를 주면 서버(url, timeout)를 쓰지 않고 그 client 에 묻는다.
 # 보고서 필드:
 #   next / full        정확도 (맞은 문항 / 전체), next 는 판정별 개수(counts), 둘 다 종류별(by_kind)
 #   combo_accuracy     호출이 2개 이상인 "조합" 문항만 본 full 정확도
@@ -406,10 +418,12 @@ def evaluate(
     verbose: bool,
     tools: list[Json],
     policy: Json,
+    client: ChatClient | None = None,
 ) -> Json:
     # {함수 이름: 인자 스키마}. 가짜 도구 결과에서 호출이 스키마에 맞는지 볼 때 쓴다.
     params = {tool["function"]["name"]: tool["function"]["parameters"] for tool in tools}
-    client = Client(url, timeout, tools)
+    if client is None:
+        client = Client(url, timeout, tools)
     results = []
     for index, item in enumerate(items, 1):
         result = run_item(client, item, params, policy, max_steps)
