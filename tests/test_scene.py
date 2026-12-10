@@ -81,6 +81,14 @@ def test_dropped_board_is_sensor_fault_after_5s():
     assert step(f, 8, cam("standing"), imu())["wearable_ok"] is True      # 다시 세우면 정상
 
 
+def test_reentering_person_without_posture_yet_counts_as_unseen():
+    f = Fuser()
+    step(f, 0, cam("lying", fell=True), imu())
+    s = step(f, 5, cam("none"), imu())                                    # 조각 6: people=1, 자세 확정 전
+    assert (s["fall_state"], s["people"], s["posture"]) == ("fallen", 0, "none")
+    assert step(f, 5.5, cam("standing"), imu())["fall_state"] == "recovered"
+
+
 def test_lying_back_down_while_recovered_is_not_a_fall():
     f = Fuser()
     step(f, 0, cam("lying", fell=True), imu())

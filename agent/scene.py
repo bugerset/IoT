@@ -48,7 +48,9 @@ class Fuser:
 
     def step(self, t: float, cam: dict | None, imu: dict | None, env: dict) -> dict:
         cam, imu = cam or NO_CAMERA, imu or NO_IMU
-        people = cam["people"]
+        # 다시 화면에 들어온 직후 감지기는 자세를 몇 프레임(POSTURE_FRAMES) 확정하지 않아 posture=none 이다.
+        # 그동안은 아직 못 본 것으로 친다 (fallen 인데 사람만 보이고 자세가 없는 모순 장면 방지)
+        people = cam["people"] if cam["posture"] != "none" else 0
         posture = cam["posture"] if people else "none"
 
         # 센서 이상: 카메라엔 서 있는데 IMU 는 계속 누움 → 보드를 떨어뜨린 것으로 봄. 다시 세우면 풀림
