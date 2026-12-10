@@ -23,10 +23,23 @@ Json = dict
 TOOLS, SCENE_SCHEMA, POLICY = load_all(Path(__file__).resolve().parent.parent)
 PARAMS = {t["function"]["name"]: t["function"]["parameters"] for t in TOOLS}
 
-# ponytail: 낱말 목록이라 새 말투는 놓친다. 놓치면 해제가 안 될 뿐(안전한 쪽). 평가셋·train의 해제 문장 113개는 모두 통과
-CLEAR_WORDS = re.compile(
-    r"꺼|끄|멈|그만|해제|중지|풀어|정리|괜찮|무사|멀쩡|다치|앉으신|원래대로|오탐|오작동|별일|응급 상황 아니"
-)
+# ponytail: 낱말 목록이라 새 말투는 놓친다. 놓치면 해제가 안 될 뿐(안전한 쪽). 평가셋·train의 해제 문장은 모두 통과
+# 끄라는 말: "꺼 줄래?"처럼 물음 꼴이어도 부탁이므로 해제
+CLEAR_ORDER = re.compile(r"꺼|끄|멈|그만|해제|중지|풀어|정리|원래대로")
+# 괜찮다는 전언: "괜찮대"는 해제, "괜찮으신 거지?"처럼 묻는 말은 해제 아님
+CLEAR_REPORT = re.compile(r"괜찮|무사|멀쩡|다치|앉으신|오탐|오작동|별일|응급 상황 아니")
+QUESTION_END = re.compile(r"(\?|？|거지|건가|건지|는지|나요|냐|니|까|어때)[\s.!~]*$")
+# "괜찮은지 확인해 줘"처럼 괜찮은지 알아봐 달라는 말도 해제 아님
+ASK_CHECK = re.compile(r"지\s*(좀\s*)?(봐|확인|알아|살펴|체크)")
+CLEAR_WORDS = re.compile(f"{CLEAR_ORDER.pattern}|{CLEAR_REPORT.pattern}")   # 둘 중 하나라도 (예전 이름)
+
+
+def is_clear_text(text: str) -> bool:
+    """경보 해제를 허락할 말인지: 끄라는 말이거나, 묻지 않고 괜찮다고 전하는 말."""
+    if CLEAR_ORDER.search(text):
+        return True
+    text = text.strip()
+    return bool(CLEAR_REPORT.search(text)) and not QUESTION_END.search(text) and not ASK_CHECK.search(text)
 
 
 def _schema_error(call: Json) -> str | None:
@@ -53,6 +66,6 @@ def check_command_call(text: str, done: list[Json], call: Json) -> str | None:
     calls = [*done, call]
     if not any(calls == c["calls"][: len(calls)] for c in POLICY["commands"]):
         return "사용자 명령에 없는 호출"
-    if call == {"name": "notify", "arguments": {"reason": "alarm_cleared"}} and not CLEAR_WORDS.search(text):
+    if call == {"name": "notify", "arguments": {"reason": "alarm_cleared"}} and not is_clear_text(text):
         return f"경보 해제 말이 아님: {text!r}"
     return None
