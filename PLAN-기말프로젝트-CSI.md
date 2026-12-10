@@ -250,7 +250,8 @@ LED·조도 핀은 강의 `led_serial.ino`와 같게 두어 강의 코드를 그
   - 문턱값은 상수로 빼 두고 실측으로 정함
 - **검증:** 넘어짐·천천히 눕기·앉기·서기 각 10회 맞힌 수. 짧은 검증 영상에서 뽑은 관절 좌표로 규칙 pytest(원본 영상은 올리지 않음)
 
-### 7. 센서 결합 (`get_scene`)
+### 7. 센서 결합 (`get_scene`) — **로직·테스트 있음 (카메라 입력은 가정, 한 사람만)**
+- **카메라 입력 약속 (조각 6이 맞출 것):** `camera.read() -> {people, posture, fell, conf, lying_s}`, `fell`은 다음 read까지 유지
 - **파일:** `agent/scene.py`, `tests/test_scene.py`
 - **변경:** 6 + 3 + 2를 합쳐 스키마 모양으로
   - fallen 진입: 카메라(급히 넘어진 뒤 누움) 또는 최근 몇 초 안의 `impact` + `imu_lying` (`people` 수와 무관)
