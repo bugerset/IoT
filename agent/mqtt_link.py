@@ -15,7 +15,11 @@ from __future__ import annotations
 import argparse
 import json
 import queue
+import secrets
 import time
+
+LOCAL_HOSTS = ("localhost", "127.0.0.1", "::1")
+NO_CONN = 4   # paho MQTT_ERR_NO_CONN: 연결이 끊긴 동안. QoS 1 이라 paho 가 쌓아 두고 다시 연결되면 보낸다
 
 ALERT_TEXT = {
     "fall_unresponsive": "쓰러진 뒤 10초 넘게 응답이 없어 사이렌을 울렸습니다. 바로 확인해 주세요.",
@@ -36,7 +40,7 @@ class GuardianLink:
         self._asks: queue.Queue[str] = queue.Queue()
         if client is None:
             import paho.mqtt.client as mqtt          # 테스트에는 paho 가 필요 없게
-            client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=f"jetson-{team}")
+            client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=f"jetson-{team}-{secrets.token_hex(3)}")   # 같은 팀 이름으로 두 개를 띄워도 서로 끊지 않게
         self.c = client
         if username:
             self.c.username_pw_set(username, password)
@@ -45,6 +49,8 @@ class GuardianLink:
         self.c.on_message = self._on_message
         self.c.reconnect_delay_set(1, 16)
         self.host, self.port = host, port
+        # 계정이 있거나 Jetson 안의 브로커면 보호자 명령(경보 해제 등)을 믿는다. 아니면 상태 질문만 (main.build_live)
+        self.trusted = bool(username) or host in LOCAL_HOSTS
 
     def start(self) -> None:
         """비동기 연결: 브로커가 없어도 바로 돌아오고 paho 가 뒤에서 재연결한다."""
@@ -53,10 +59,13 @@ class GuardianLink:
 
     def stop(self) -> None:
         self._publish("status", "offline", retain=True)
+        self.c.disconnect()          # loop 를 멈추기 전에 끊어야 offline 이 실제로 나간다
         self.c.loop_stop()
-        self.c.disconnect()
 
     def _on_connect(self, client, userdata, flags, reason_code, properties=None):
+        if getattr(reason_code, "is_failure", reason_code != 0):     # 계정 틀림 등으로 거절
+            self.log(f"[mqtt] 연결 거절 {self.host}:{self.port} ({reason_code})")
+            return
         client.subscribe(self.topic["ask"], qos=1)               # 재연결 때마다 다시 구독
         self._publish("status", "online", retain=True)
         self.log(f"[mqtt] 연결됨 {self.host}:{self.port} ({reason_code})")
@@ -72,7 +81,9 @@ class GuardianLink:
             ok = info.rc == 0
         except Exception as e:                                     # 어떤 실패도 현장 루프로 올리지 않음
             ok, info = False, e
-        if not ok:
+        if not ok and getattr(info, "rc", None) == NO_CONN:
+            self.log(f"[mqtt] 연결 끊김: {kind}는 다시 연결되면 보냄 (알림의 ts로 실제 시각 확인)")
+        elif not ok:
             self.log(f"[mqtt] {kind} 보내기 실패: {getattr(info, 'rc', info)}")
         return ok
 

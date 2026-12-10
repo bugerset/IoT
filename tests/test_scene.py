@@ -62,6 +62,8 @@ def test_ack_only_after_check_stage_and_recheck_resets():
     step(f, 0, cam("lying", fell=True), imu(impact=True, lying=True))
     assert step(f, 1, cam("lying"), imu(lying=True, ack=True))["ack"] is False   # 확인 단계 전 흔들기
     s = step(f, 3, cam("lying"), imu(lying=True, ack=True))
+    assert s["ack"] is False and match_rule(s, POLICY)["id"] == "fall_check"   # 확인을 요청한 tick: 예전 값 버림
+    s = step(f, 4, cam("lying"), imu(lying=True, ack=True))
     assert s["ack"] is True and match_rule(s, POLICY)["id"] == "fall_acked"
     assert step(f, 20, cam("lying"), imu(lying=True, ack=True, ok=False))["ack"] is True   # 끊겨도 유지
     f.recheck(63)

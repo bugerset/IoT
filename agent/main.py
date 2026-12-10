@@ -63,8 +63,6 @@ class Agent:
             return self.scenes.scene()
         if name == "notify":
             self.notify(args["reason"], POLICY["notify_levels"][args["reason"]])
-            if args["reason"] == "alarm_cleared":
-                self.latched = "none"
         elif name == "set_led":
             self.arduino.set_led(args["mode"])
             self.led = args["mode"]
@@ -131,8 +129,9 @@ class Agent:
                 self.acked_at = None
                 scene = self.scenes.scene()
                 rule = match_rule(scene, POLICY)
+        else:
+            self.acked_at = None          # fall_acked 를 벗어나면 재확인 시계도 새로
         if scene["fall_state"] != "fallen":
-            self.acked_at = None
             if self.latched != "none" and self.buzz != "siren":
                 self.latched = "none"
         if rule["id"] == self.last_rule:
@@ -142,29 +141,55 @@ class Agent:
             return None
         text = self.handle_event(scene)
         level = rule_level(rule, POLICY)
-        if rule["id"] == "fall_acked":
+        if rule["id"] in ("fall_acked", "fall_recovered"):
+            # fall_recovered: 사이렌이 남아 있어도 이번 낙상은 끝남 → 다시 쓰러지면 확인 단계부터 새로 알림
             self.latched = "none"
         elif level in LATCH_LEVELS and LEVELS.index(level) > LEVELS.index(self.latched):
             self.latched = level
         return text
 
     # ---- 명령 ----
-    def handle_command(self, text: str) -> str:
+    def _finish_command(self, cmd: dict, done: list) -> list:
+        """명령의 남은 호출을 코드가 마저 실행하고, 다 끝난 뒤에야 걸린 경보를 푼다 (부저가 실제로 꺼진 뒤).
+        LLM이 notify(alarm_cleared)만 하고 멈춰도 '해제했다'는 알림만 가고 사이렌이 남지 않게 한다."""
+        results = [self.execute(c) for c in cmd["calls"][len(done):]]
+        if cmd["id"] == "alarm_off":
+            self.latched = "none"
+        return results
+
+    def handle_command(self, text: str, status_only: bool = False) -> str:
+        """status_only: 인증 없는 경로(공개 브로커의 보호자 질문)는 상태 질문만 받는다."""
         messages = [system_message(), user_message(text)]
+
+        def check(done, call):
+            if status_only and call["name"] != "get_scene":
+                return "인증 없는 경로라 상태 질문만 받음"
+            return check_command_call(text, done, call)
+
         try:
-            done, reply, err = self._converse(messages, lambda d, c: check_command_call(text, d, c))
+            done, reply, err = self._converse(messages, check)
         except RequestFailed as e:
             self.log(f"LLM 실패: {e}")
             cmd = EXACT_COMMANDS.get(_key(text))
-            if cmd is None:
+            if cmd is None or (status_only and cmd["id"] != "status"):
                 return "지금은 명령을 처리할 수 없습니다. '경보 꺼줘'처럼 정해진 말로 다시 말해 주세요."
-            results = [self.execute(c) for c in cmd["calls"]]
+            results = self._finish_command(cmd, [])
             if cmd["id"] == "status":
                 s = results[0]
                 return (f"[status] 낙상 {s['fall_state']}, 사람 {s['people']}명, "
                         f"허리 센서 {'연결' if s['wearable_ok'] else '끊김'}, {'어두움' if s['is_dark'] else '밝음'}")
             return f"[{cmd['id']}] 정책대로 처리했습니다 ({', '.join(c['name'] for c in cmd['calls'])})."
-        if err:
+        started = [c for c in POLICY["commands"] if done and c["calls"][: len(done)] == done]
+        if len(started) == 1 and len(done) < len(started[0]["calls"]):
+            cmd = started[0]
+            self.log(f"명령 {cmd['id']}이(가) 중간에 멈춤 → 남은 호출을 정책대로 실행")
+            self._finish_command(cmd, done)
+            return f"[{cmd['id']}] 정책대로 처리했습니다 ({', '.join(c['name'] for c in cmd['calls'])})."
+        if len(started) == 1:
+            self._finish_command(started[0], done)      # 이미 다 실행됨: 걸린 경보만 정리
+            if err:                                    # 명령은 끝났고 그 뒤 쓸데없는 호출만 막힘
+                reply = f"[{started[0]['id']}] 처리했습니다."
+        elif err:
             reply = "무엇을 할지 확실하지 않아 실행하지 않았습니다. 경보를 끄려면 '경보 꺼줘'처럼 말해 주세요."
         self.log(f"보고 {reply}")
         return reply
@@ -188,7 +213,8 @@ class ReplayScenes:
 
 def run_live(agent: Agent, inputs, period: float = 0.5, ticks: int | None = None,
              sleep: Callable[[float], None] = time.sleep, log: Callable[[str], None] = print) -> None:
-    """시연 루프: period마다 tick, 그 사이 들어온 명령 처리. inputs = [(꺼내기() -> [말], 답하기(문장))].
+    """시연 루프: period마다 tick, 그 사이 들어온 명령 처리.
+    inputs = [(꺼내기() -> [말], 답하기(문장)[, 상태 질문만?])]. 셋째 값이 True면 그 경로는 상태 질문만 받는다.
     장치 오류 하나로 시연이 멈추지 않게 tick·명령의 예외는 로그만 남기고 다음으로 넘어간다."""
     n = 0
     while ticks is None or n < ticks:
@@ -197,11 +223,12 @@ def run_live(agent: Agent, inputs, period: float = 0.5, ticks: int | None = None
             agent.tick()
         except Exception as e:                                     # Serial 시간 초과 등
             log(f"[오류] tick: {type(e).__name__}: {e}")
-        for pull, reply in inputs:
+        for pull, reply, *rest in inputs:
+            status_only = bool(rest and rest[0])
             for text in pull():
                 log(f"[명령] {text}")
                 try:
-                    reply(agent.handle_command(text))
+                    reply(agent.handle_command(text, status_only=status_only))
                 except Exception as e:
                     log(f"[오류] 명령: {type(e).__name__}: {e}")
         n += 1
@@ -275,7 +302,10 @@ def build_live(args) -> tuple[Agent, list]:
                   notify=notify, log=stamp)
     inputs = [(stdin_lines(), lambda r: stamp(f"[답] {r}"))]
     if link:
-        inputs.append((link.asks, lambda r: (stamp(f"[답 → 보호자] {r}"), link.reply(r))))
+        if not link.trusted:
+            stamp(f"[mqtt] {args.mqtt_host}는 인증 없는 브로커 → 보호자 폰에서는 상태 질문만 받음. "
+                  "알림도 누구나 볼 수 있으니 시연은 로컬 mosquitto + --mqtt-user 권장")
+        inputs.append((link.asks, lambda r: (stamp(f"[답 → 보호자] {r}"), link.reply(r)), not link.trusted))
     if args.web:
         from agent.web import Dashboard
         dash = Dashboard(agent, camera)
@@ -335,11 +365,15 @@ def main() -> None:
 
     from agent.serial_link import Arduino, FakeArduino
     arduino = FakeArduino() if args.fake_arduino else Arduino(args.port)
-    scenes = ReplayScenes(args.scenes) if args.scenes else None
+    if args.scenes:
+        scenes = ReplayScenes(args.scenes)
+    else:                                   # --say 만: 카메라·IMU 없이 Arduino 값으로 장면 (상태 질문이 죽지 않게)
+        from agent.scene import Scene
+        scenes = Scene(None, None, arduino)
     agent = Agent(Client(args.url, timeout=30, tools=TOOLS), arduino, scenes)
     if args.say:
         print(agent.handle_command(args.say))
-    if scenes:
+    if args.scenes:
         for _ in scenes.scenes:
             agent.tick()
             time.sleep(args.period)
