@@ -105,9 +105,23 @@ def test_latch_stays_if_buzzer_could_not_be_turned_off():
     def broken(pattern):
         raise TimeoutError("Arduino 응답 없음")
     ard.sound_buzzer = broken
-    with pytest.raises(TimeoutError):
-        agent.handle_command("경보 꺼줘")
+    agent.handle_command("경보 꺼줘")                                    # 예외는 삼키고 로그만
     assert agent.latched == "emergency"                                # 부저가 안 꺼졌으니 경보는 걸린 채
+    assert agent.want_buzz == "off"                                    # 다음 tick에 다시 보낼 상태
+
+
+def test_buzzer_off_is_resent_next_tick_after_failure():
+    agent, ard = make(FakeLLM(CLEARED), scene("fall_unresponsive"))
+    agent.buzz, agent.want_buzz, agent.latched = "siren", "siren", "emergency"
+    real = ard.sound_buzzer
+
+    def broken(pattern):
+        raise TimeoutError("Arduino 응답 없음")
+    ard.sound_buzzer = broken
+    agent.handle_command("경보 꺼줘")
+    ard.sound_buzzer = real                                            # 부저가 다시 정상
+    agent.tick()
+    assert "BUZZ OFF" in ard.sent and agent.buzz == "off"              # 원하는 상태(off)를 다시 보냄
 
 
 def test_full_alarm_off_by_llm_clears_latch():
@@ -163,7 +177,7 @@ def test_status_only_path_still_answers_status_when_llm_down():
 
 def test_run_live_passes_status_only_flag():
     agent, ard = make(FakeLLM(*ALARM_OFF), scene("fall_unresponsive"))
-    agent.buzz = "siren"
+    agent.buzz = agent.want_buzz = "siren"                             # tick이 want 상태로 되돌리지 않게 둘 다 맞춤
     said, replies = ["경보 꺼줘"], []
     m.run_live(agent, [(lambda: [said.pop()] if said else [], replies.append, True)],
                ticks=1, sleep=lambda s: None, log=lambda s: None)

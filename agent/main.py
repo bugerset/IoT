@@ -177,7 +177,7 @@ class Agent:
         """명령의 남은 호출을 코드가 마저 실행하고, 다 끝난 뒤에야 걸린 경보를 푼다 (부저가 실제로 꺼진 뒤).
         LLM이 notify(alarm_cleared)만 하고 멈춰도 '해제했다'는 알림만 가고 사이렌이 남지 않게 한다."""
         results = [self.execute(c) for c in cmd["calls"][len(done):]]
-        if cmd["id"] == "alarm_off":
+        if cmd["id"] == "alarm_off" and self.buzz == "off":     # 전송이 실패해 아직 울리면 latch 유지 (다음 tick에 다시 끔)
             self.latched = "none"
         return results
 
