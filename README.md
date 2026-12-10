@@ -57,8 +57,31 @@ Jetson Orin Nano 한 대에서 CSI 카메라와 허리 IMU로 어르신의 낙�
 
 ## 5. Jetson 환경 설치
 
-- [ ] 의존성 설치 명령 (조각 4·11에서 작성)
-- [ ] llama-server 실행 옵션, 모델 파일 배치 위치 (조각 11에서 작성)
+- [x] 의존성 설치 (Jetson Orin Nano, JetPack 6 기준. 명령은 저장소 맨 위 폴더에서)
+  ```bash
+  python3 -m venv --system-site-packages ~/venvs/iot     # JetPack의 TensorRT·OpenCV(GStreamer)가 보이게
+  source ~/venvs/iot/bin/activate
+  pip install -r requirements.txt                       # jsonschema·pytest·bleak·pyserial·paho-mqtt·numpy
+  sudo usermod -aG dialout $USER                        # Arduino Serial 권한 (한 번, 다시 로그인)
+  ```
+  - 카메라·pose 쪽 추가 설치(`cuda-python`, `ultralytics`)와 OpenCV 충돌 해결은 `docs/camera-setup.md` 1절
+  - 설치 확인: `python3 -m pytest -q` (장비 없이 전부 통과해야 함)
+- [x] LLM 서버 (llama-server, 강의 Function Calling Lab.3의 Docker 이미지 `ghcr.io/nvidia-ai-iot/llama_cpp:r36.4-tegra-aarch64-cu126-22.04`)
+  1. 모델 파일을 Jetson `~/models/`에 둡니다 (Mac에서)
+     ```bash
+     scp qwen3-0.6b-fallcare-Q8_0.gguf qwen3-0.6b-fallcare-Q4_K_M.gguf <사용자>@<JETSON_IP>:~/models/
+     ```
+  2. 서버를 켭니다. 첫 실행은 이미지를 받느라 오래 걸릴 수 있습니다.
+     ```bash
+     scripts/start_server.sh            # 튜닝 Qwen3 0.6B Q8_0 (시연 기본). qwen-q4 · gemma · base-qwen · stop · status
+     ```
+     - 옵션: `--jinja`(도구 호출용 chat template), `-ngl 99`(전부 GPU), `-c 4096`, `--port 8080`, Qwen3는 `--reasoning-budget 0`
+     - 포트 8080을 강의 서버(`fc_llm`)가 쓰고 있으면 먼저 끄라고 알려 줍니다
+  3. Jetson에서 GGUF 채점 (결과를 `docs/results.md`에 추가)
+     ```bash
+     python3 -m llm.fc_eval --tag qwen3-0.6b-Q8_0-jetson
+     scripts/start_server.sh qwen-q4 && python3 -m llm.fc_eval --tag qwen3-0.6b-Q4_K_M-jetson
+     ```
 
 ## 6. 실행 방법
 
