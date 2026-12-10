@@ -56,7 +56,7 @@
 
 ## 하드웨어 결선 (Arduino Uno)
 
-LED·조도 핀은 강의 `led_serial.ino`와 같게 두어 강의 코드를 그대로 재사용합니다. 서보(D9)·스위치(D6)는 사용하지 않습니다.
+LED·조도 핀은 강의 `led_serial.ino`와 같게 두어 강의 코드를 그대로 재사용합니다. 서보(D9)·스위치(D6)는 사용하지 않습니다. 브레드보드 배선 그림: [`docs/wiring-uno.svg`](docs/wiring-uno.svg)
 
 | 부품 | 모듈 핀 | Uno 연결 | 비고 |
 |---|---|---|---|
@@ -293,7 +293,8 @@ LED·조도 핀은 강의 `led_serial.ino`와 같게 두어 강의 코드를 그
 
 ### 12. 에이전트 루프 (Perceive → Plan → Act → 보고)
 - **출발:** `fc_c_arduino_agent.py` 루프
-- **파일:** `agent/main.py`, `agent/validate.py`, `tests/test_validate.py`
+- **파일:** `agent/main.py`, `agent/validate.py`, `tests/test_agent.py`
+- **안전장치(12/7 구현):** 이벤트 호출은 `match_rule` 정답의 앞부분만 실행. 막히거나 LLM이 멈추거나 서버가 죽으면 남은 호출을 정책대로 코드가 실행 → 경보 동작은 항상 정책과 같고 LLM은 사유·보고 문장 담당. 명령은 스키마 + 명령 호출 목록 + 경보 해제는 해제하는 말일 때만(튜닝 Qwen 오답 "오늘 좀 피곤하네"→해제 차단). 응답 후 60초 재확인은 `scenes.recheck()`(조각 7이 ack·lying_s를 되돌림)
 - **변경:** 감지 이벤트·보호자 입력을 LLM에 → 함수 호출은 **스키마 검증 후에만** 실행 → 결과를 돌려 보고 문장. 규칙 id가 바뀌면 `[이벤트] 이상 감지`를 보냄 (10초까지 `ack`가 없으면 `lying_level=long`이 되어 `fall_unresponsive`). latch와 LLM 호출 조건은 `docs/alarm-policy.md` 3절로 중복 경보를 막음. 모든 단계 로그
 - **검증:** 아래 시연 시나리오 4개를 실물에서 각 5회 성공 수. 스키마에 없는 함수·범위 밖 인자 거절 pytest
 

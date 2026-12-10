@@ -27,3 +27,4 @@ results_*.json
 .ipynb_checkpoints/
 .vscode/
 *.egg-info/
+colab_bundle.zip
