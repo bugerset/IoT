@@ -90,10 +90,12 @@ class Fuser:
             lying_s = cam["lying_s"] if posture == "lying" else 0.0
         lying_s = round(lying_s, 1)
         level = lying_level(lying_s)
+        just_armed = False
         if self.state == "fallen" and level != "none" and not self.armed:
             self.request_ack(t)
-            self.armed = True
-        ack = self.state == "fallen" and level != "none" and self.armed and imu["ack"]
+            self.armed = just_armed = True
+        # imu 는 request_ack 전에 읽은 값이라 예전 흔들기가 남아 있음 → 확인을 요청한 그 tick 의 ack 는 버림
+        ack = self.state == "fallen" and level != "none" and self.armed and not just_armed and imu["ack"]
 
         action = "fall" if self.fell_t is not None and t - self.fell_t <= T["window_s"] and people else "normal"
         if action != self.action:
