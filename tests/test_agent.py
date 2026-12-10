@@ -238,3 +238,61 @@ def test_team_config_fills_defaults_and_cli_wins(tmp_path):
     p.write_text('{"tema": "t1"}')
     with pytest.raises(SystemExit):
         m.apply_config(ap, p)
+
+
+# ---------- 장치 실패: 재시도·감지 유지 ----------
+
+# 특정 명령이 실패하는 가짜 Arduino (예: fail={"BUZZ SIREN"} -> 사이렌 전송만 TimeoutError)
+class FlakyArduino(FakeArduino):
+    """fail에 든 줄은 failures번 실패(TimeoutError). failures=None이면 계속 실패. 실패한 줄은 sent에 안 남는다."""
+
+    def __init__(self, fail=(), failures=1):
+        super().__init__()
+        self.fail, self.left = set(fail), failures
+
+    def _send(self, line):
+        if line in self.fail and (self.left is None or self.left > 0):
+            if self.left is not None:
+                self.left -= 1
+            raise TimeoutError("Arduino 응답 없음")
+        return super()._send(line)
+
+
+# 서 있다가(4틱) 쓰러지고(1틱) 일어나지 못한 채 12초(24틱) 지나는 시나리오. 알림은 alerts에 모인다
+def fall_scenario(ard, alerts, logs=None):
+    from agent.scene import Scene
+
+    now = [0.0]
+    cam = {"people": 1, "posture": "standing", "fell": False, "conf": 0.9, "lying_s": 0.0}
+    camera = type("Cam", (), {"read": lambda self: dict(cam)})()
+    agent = m.Agent(FakeLLM(fail=True), ard, Scene(camera, None, m.SafeSensors(ard, lambda s: None), clock=lambda: now[0]),
+                    notify=lambda r, lv: alerts.append(r), clock=lambda: now[0], log=lambda s: None)
+    tick = lambda dt: now.__setitem__(0, now[0] + dt)
+    log = (logs if logs is not None else []).append
+    m.run_live(agent, [], period=0.5, ticks=4, sleep=tick, log=log)
+    cam.update(posture="lying", fell=True)
+    m.run_live(agent, [], period=0.5, ticks=1, sleep=tick, log=log)
+    cam["fell"] = False
+    m.run_live(agent, [], period=0.5, ticks=24, sleep=tick, log=log)
+    return agent
+
+
+def test_failed_siren_is_retried_without_repeating_alerts():
+    ard, alerts = FlakyArduino(fail={"BUZZ SIREN"}), []
+    fall_scenario(ard, alerts)
+    assert ard.buzz == "SIREN"                       # 처음 실패해도 다음 tick에 다시 보내 결국 울림
+    assert alerts == ["fall_check", "fall_unresponsive"]
+
+
+def test_dead_arduino_alerts_once_and_loop_keeps_running():
+    ard, alerts, logs = FlakyArduino(fail={"LED BLINK_SLOW", "LED BLINK_FAST", "BUZZ SHORT", "BUZZ SIREN", "READ"},
+                                     failures=None), [], []
+    fall_scenario(ard, alerts, logs)
+    assert alerts == ["fall_check", "fall_unresponsive"]
+    assert not any("[오류] tick" in line for line in logs)   # 장치가 전부 죽어도 루프는 안 터짐
+
+
+def test_read_failure_does_not_stop_fall_detection():
+    ard, alerts = FlakyArduino(fail={"READ"}, failures=None), []
+    fall_scenario(ard, alerts)
+    assert "fall_check" in alerts                    # READ가 계속 실패해도 카메라 낙상 감지는 유지

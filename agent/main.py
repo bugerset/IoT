@@ -51,7 +51,9 @@ class Agent:
         self.notify = notify or (lambda reason, level: log(f"[알림 {level}] {reason}"))  # 조각 13에서 MQTT로
         self.clock, self.log = clock, log
         self.latched = "none"
-        self.led, self.buzz = "off", "off"
+        self.led, self.buzz = "off", "off"           # 장치에 실제로 보내는 데 성공한 상태
+        # 원하는 상태: 전송이 실패해도 남는다. led/buzz와 다르면 tick이 다시 보낸다
+        self.want_led, self.want_buzz = "off", "off"
         self.last_rule: str | None = None
         self.acked_at: float | None = None
 
@@ -66,12 +68,27 @@ class Agent:
             if args["reason"] == "alarm_cleared":
                 self.latched = "none"
         elif name == "set_led":
-            self.arduino.set_led(args["mode"])
-            self.led = args["mode"]
+            self.want_led = args["mode"]
+            self._send_led()
         elif name == "sound_buzzer":
-            self.arduino.sound_buzzer(args["pattern"])
-            self.buzz = args["pattern"]
+            self.want_buzz = args["pattern"]
+            self._send_buzz()
         return tool_result(call, POLICY)
+
+    # 원하는 값을 장치에 보내고, 성공했을 때만 led/buzz(실제 상태)를 갱신. 실패는 로그만 (다음 tick에 재시도)
+    def _send_led(self) -> None:
+        try:
+            self.arduino.set_led(self.want_led)
+            self.led = self.want_led
+        except Exception as e:
+            self.log(f"[오류] LED {self.want_led}: {type(e).__name__}: {e} (다음 tick에 다시)")
+
+    def _send_buzz(self) -> None:
+        try:
+            self.arduino.sound_buzzer(self.want_buzz)
+            self.buzz = self.want_buzz
+        except Exception as e:
+            self.log(f"[오류] 부저 {self.want_buzz}: {type(e).__name__}: {e} (다음 tick에 다시)")
 
     def _converse(self, messages: list, check) -> tuple[list, str, str | None]:
         """LLM과 주고받기 → (실행한 호출, 마지막 문장, 막힌 이유). check를 통과한 호출만 실행."""
@@ -112,13 +129,19 @@ class Agent:
         if rid == "fall_acked":
             return True
         if rid == "night_walk":
-            return self.latched == "none" and self.led == "off"
+            # LED가 아직 안 켜졌어도(전송 실패) 켜려던 상태(want_led)로 판단해야 같은 알림을 반복하지 않음
+            return self.latched == "none" and self.want_led == "off"
         if rule["calls"] and all(c["name"] == "notify" for c in rule["calls"]):   # fall_recovered
             return True
         return LEVELS.index(level) > LEVELS.index(self.latched)
 
     def tick(self) -> str | None:
         """주기적으로 부름. 이벤트를 처리했으면 보고 문장, 아니면 None."""
+        # 실패해서 실제 상태가 원하는 상태와 어긋났으면 다시 보냄. 장치 명령만 재전송하고 알림은 반복하지 않는다
+        if self.led != self.want_led:
+            self._send_led()
+        if self.buzz != self.want_buzz:
+            self._send_buzz()
         scene = self.scenes.scene()
         rule = match_rule(scene, POLICY)
         if rule["id"] == "fall_acked":
@@ -133,7 +156,8 @@ class Agent:
                 rule = match_rule(scene, POLICY)
         if scene["fall_state"] != "fallen":
             self.acked_at = None
-            if self.latched != "none" and self.buzz != "siren":
+            # 사이렌을 켜려던 중이면(want) 아직 안 울렸어도 latch를 풀지 않음
+            if self.latched != "none" and self.want_buzz != "siren":
                 self.latched = "none"
         if rule["id"] == self.last_rule:
             return None
@@ -208,6 +232,22 @@ def run_live(agent: Agent, inputs, period: float = 0.5, ticks: int | None = None
         sleep(max(0.0, period - (time.monotonic() - start)))
 
 
+# Scene에만 감싸서 넣는다. Agent는 쓰기(LED·부저)를 직접 하고 실패를 want_*로 재시도하지만,
+# 읽기 실패는 매 tick 감지(Scene.scene())를 죽이므로 여기서 막는다
+class SafeSensors:
+    """Scene에 넘기는 Arduino: read()가 실패해도 낙상 감지가 멈추지 않게 밝고 조용한 값으로 대신한다."""
+
+    def __init__(self, arduino, log: Callable[[str], None] = print):
+        self.arduino, self.log = arduino, log
+
+    def read(self) -> dict:
+        try:
+            return self.arduino.read()
+        except Exception as e:
+            self.log(f"[오류] Arduino read: {type(e).__name__}: {e}")
+            return {"light": 800, "is_dark": False, "loud": False}      # 밝음·조용 -> 야간 규칙 등 오발동 방지
+
+
 def stdin_lines():
     """키보드로 친 줄을 모으는 스레드를 띄우고, 모인 줄을 꺼내는 함수를 돌려준다."""
     import queue
@@ -271,8 +311,8 @@ def build_live(args) -> tuple[Agent, list]:
         from agent.mqtt_link import GuardianLink
         link = GuardianLink(args.team, args.mqtt_host, args.mqtt_port, args.mqtt_user, args.mqtt_password, log=stamp)
         link.start()
-    agent = Agent(Client(args.url, timeout=30, tools=TOOLS), arduino, Scene(camera, imu, arduino),
-                  notify=notify, log=stamp)
+    scene = Scene(camera, imu, SafeSensors(arduino, stamp))
+    agent = Agent(Client(args.url, timeout=30, tools=TOOLS), arduino, scene, notify=notify, log=stamp)
     inputs = [(stdin_lines(), lambda r: stamp(f"[답] {r}"))]
     if link:
         inputs.append((link.asks, lambda r: (stamp(f"[답 → 보호자] {r}"), link.reply(r))))
@@ -329,8 +369,12 @@ def main() -> None:
         try:
             run_live(agent, inputs, args.period, log=agent.log)
         except KeyboardInterrupt:
-            agent.arduino.set_led("off")
-            agent.arduino.sound_buzzer("off")
+            # 종료 때 LED·부저 끄기. 하나가 실패해도 다른 하나는 끄도록 따로 try
+            for off in (lambda: agent.arduino.set_led("off"), lambda: agent.arduino.sound_buzzer("off")):
+                try:
+                    off()
+                except Exception as e:
+                    print(f"[오류] 종료 정리: {type(e).__name__}: {e}")
         return
 
     from agent.serial_link import Arduino, FakeArduino
