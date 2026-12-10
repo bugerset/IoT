@@ -253,7 +253,8 @@ LED·조도 핀은 강의 `led_serial.ino`와 같게 두어 강의 코드를 그
 - **검증:** 넘어짐·천천히 눕기·앉기·서기 각 10회 맞힌 수. 짧은 검증 영상에서 뽑은 관절 좌표로 규칙 pytest(원본 영상은 올리지 않음)
   - 녹화: `--record dataset/falls/fall_01.csv`, 채점: `--eval "dataset/falls/*.csv"` (파일 이름 앞부분 `fall_`·`lie_`·`sit_`·`stand_`가 정답). 절차는 `docs/camera-setup.md` §5
 
-### 7. 센서 결합 (`get_scene`)
+### 7. 센서 결합 (`get_scene`) — **로직·테스트 있음 (카메라 입력은 가정, 한 사람만)**
+- **카메라 입력 약속 (조각 6이 맞출 것):** `camera.read() -> {people, posture, fell, conf, lying_s}`, `fell`은 다음 read까지 유지
 - **파일:** `agent/scene.py`, `tests/test_scene.py`
 - **변경:** 6 + 3 + 2를 합쳐 스키마 모양으로
   - fallen 진입: 카메라(급히 넘어진 뒤 누움) 또는 최근 몇 초 안의 `impact` + `imu_lying` (`people` 수와 무관)
@@ -295,14 +296,15 @@ LED·조도 핀은 강의 `led_serial.ino`와 같게 두어 강의 코드를 그
 
 ### 12. 에이전트 루프 (Perceive → Plan → Act → 보고)
 - **출발:** `fc_c_arduino_agent.py` 루프
-- **파일:** `agent/main.py`, `agent/validate.py`, `tests/test_validate.py`
+- **파일:** `agent/main.py`, `agent/validate.py`, `tests/test_agent.py`
+- **안전장치(12/7 구현):** 이벤트 호출은 `match_rule` 정답의 앞부분만 실행. 막히거나 LLM이 멈추거나 서버가 죽으면 남은 호출을 정책대로 코드가 실행 → 경보 동작은 항상 정책과 같고 LLM은 사유·보고 문장 담당. 명령은 스키마 + 명령 호출 목록 + 경보 해제는 해제하는 말일 때만(튜닝 Qwen 오답 "오늘 좀 피곤하네"→해제 차단). 응답 후 60초 재확인은 `scenes.recheck()`(조각 7이 ack·lying_s를 되돌림)
 - **변경:** 감지 이벤트·보호자 입력을 LLM에 → 함수 호출은 **스키마 검증 후에만** 실행 → 결과를 돌려 보고 문장. 규칙 id가 바뀌면 `[이벤트] 이상 감지`를 보냄 (10초까지 `ack`가 없으면 `lying_level=long`이 되어 `fall_unresponsive`). latch와 LLM 호출 조건은 `docs/alarm-policy.md` 3절로 중복 경보를 막음. 모든 단계 로그
 - **검증:** 아래 시연 시나리오 4개를 실물에서 각 5회 성공 수. 스키마에 없는 함수·범위 밖 인자 거절 pytest
 
-### 13. MQTT 보호자 알림·질문
+### 13. MQTT 보호자 알림·질문 — **링크·테스트 있음, 에이전트 연결은 #30 머지 뒤**
 - **출발:** `mqtt_bridge.py` (토픽·LWT)
 - **파일:** `agent/mqtt_link.py`
-- **변경:** `aiot-hs/<팀>/guardian/alert`(Jetson → 폰), `aiot-hs/<팀>/guardian/ask`(폰 → Jetson, "지금 어때?"·"경보 꺼줘"), `status`(LWT). 매핑표에 Edge AI 보안을 넣으려면 Jetson에 로컬 mosquitto + 사용자 인증
+- **변경:** `aiot-hs/<팀>/guardian/alert`(Jetson → 폰), `aiot-hs/<팀>/guardian/ask`(폰 → Jetson, "지금 어때?"·"경보 꺼줘"), `reply`(Jetson → 폰, 질문의 답), `status`(LWT). 매핑표에 Edge AI 보안을 넣으려면 Jetson에 로컬 mosquitto + 사용자 인증
 - **검증:** 폰에서 emergency 수신, 폰에서 질문 → 요약 답장. 브로커가 끊겨도 현장 경보 루프는 계속 (FAQ Q3)
 
 ### 14. 전체 성능 측정
