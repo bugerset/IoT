@@ -1,0 +1,2912 @@
+{
+ "tag": "qwen3-0.6b-Q8_0-jetson",
+ "url": "http://localhost:8080",
+ "eval": "dataset/llm/eval_set.jsonl",
+ "n": 72,
+ "next": {
+  "accuracy": 0.9027777777777778,
+  "counts": {
+   "ok": 65,
+   "unwanted_call": 5,
+   "wrong_tool": 1,
+   "no_call": 1
+  },
+  "by_kind": {
+   "event": {
+    "ok": 31,
+    "n": 34,
+    "accuracy": 0.9117647058823529
+   },
+   "command": {
+    "ok": 17,
+    "n": 19,
+    "accuracy": 0.8947368421052632
+   },
+   "status": {
+    "ok": 9,
+    "n": 9,
+    "accuracy": 1.0
+   },
+   "no_tool": {
+    "ok": 8,
+    "n": 10,
+    "accuracy": 0.8
+   }
+  }
+ },
+ "full": {
+  "accuracy": 0.9027777777777778,
+  "by_kind": {
+   "event": {
+    "ok": 31,
+    "n": 34,
+    "accuracy": 0.9117647058823529
+   },
+   "command": {
+    "ok": 17,
+    "n": 19,
+    "accuracy": 0.8947368421052632
+   },
+   "status": {
+    "ok": 9,
+    "n": 9,
+    "accuracy": 1.0
+   },
+   "no_tool": {
+    "ok": 8,
+    "n": 10,
+    "accuracy": 0.8
+   }
+  }
+ },
+ "combo_accuracy": 0.9259259259259259,
+ "no_call_accuracy": 0.7368421052631579,
+ "avg_sec": 0.4884282352527382,
+ "truncated": 0,
+ "tokens_per_s": 56.50783275339964,
+ "items": [
+  {
+   "id": "ev-fall_unresponsive-01",
+   "kind": "event",
+   "expect": [
+    {
+     "name": "notify",
+     "arguments": {
+      "reason": "fall_unresponsive"
+     }
+    },
+    {
+     "name": "set_led",
+     "arguments": {
+      "mode": "blink_fast"
+     }
+    },
+    {
+     "name": "sound_buzzer",
+     "arguments": {
+      "pattern": "siren"
+     }
+    }
+   ],
+   "next": {
+    "verdict": "ok",
+    "got": {
+     "name": "notify",
+     "arguments": {
+      "reason": "fall_unresponsive"
+     }
+    },
+    "content": ""
+   },
+   "full": {
+    "verdict": "ok",
+    "calls": [
+     {
+      "name": "notify",
+      "arguments": {
+       "reason": "fall_unresponsive"
+      }
+     },
+     {
+      "name": "set_led",
+      "arguments": {
+       "mode": "blink_fast"
+      }
+     },
+     {
+      "name": "sound_buzzer",
+      "arguments": {
+       "pattern": "siren"
+      }
+     }
+    ],
+    "hit_max_steps": false
+   },
+   "truncated": false,
+   "sec": 2.82
+  },
+  {
+   "id": "ev-fall_unresponsive-02",
+   "kind": "event",
+   "expect": [
+    {
+     "name": "notify",
+     "arguments": {
+      "reason": "fall_unresponsive"
+     }
+    },
+    {
+     "name": "set_led",
+     "arguments": {
+      "mode": "blink_fast"
+     }
+    },
+    {
+     "name": "sound_buzzer",
+     "arguments": {
+      "pattern": "siren"
+     }
+    }
+   ],
+   "next": {
+    "verdict": "ok",
+    "got": {
+     "name": "notify",
+     "arguments": {
+      "reason": "fall_unresponsive"
+     }
+    },
+    "content": ""
+   },
+   "full": {
+    "verdict": "ok",
+    "calls": [
+     {
+      "name": "notify",
+      "arguments": {
+       "reason": "fall_unresponsive"
+      }
+     },
+     {
+      "name": "set_led",
+      "arguments": {
+       "mode": "blink_fast"
+      }
+     },
+     {
+      "name": "sound_buzzer",
+      "arguments": {
+       "pattern": "siren"
+      }
+     }
+    ],
+    "hit_max_steps": false
+   },
+   "truncated": false,
+   "sec": 2.34
+  },
+  {
+   "id": "ev-fall_unresponsive-03",
+   "kind": "event",
+   "expect": [
+    {
+     "name": "notify",
+     "arguments": {
+      "reason": "fall_unresponsive"
+     }
+    },
+    {
+     "name": "set_led",
+     "arguments": {
+      "mode": "blink_fast"
+     }
+    },
+    {
+     "name": "sound_buzzer",
+     "arguments": {
+      "pattern": "siren"
+     }
+    }
+   ],
+   "next": {
+    "verdict": "ok",
+    "got": {
+     "name": "notify",
+     "arguments": {
+      "reason": "fall_unresponsive"
+     }
+    },
+    "content": ""
+   },
+   "full": {
+    "verdict": "ok",
+    "calls": [
+     {
+      "name": "notify",
+      "arguments": {
+       "reason": "fall_unresponsive"
+      }
+     },
+     {
+      "name": "set_led",
+      "arguments": {
+       "mode": "blink_fast"
+      }
+     },
+     {
+      "name": "sound_buzzer",
+      "arguments": {
+       "pattern": "siren"
+      }
+     }
+    ],
+    "hit_max_steps": false
+   },
+   "truncated": false,
+   "sec": 2.3
+  },
+  {
+   "id": "ev-fall_unresponsive-04",
+   "kind": "event",
+   "expect": [
+    {
+     "name": "notify",
+     "arguments": {
+      "reason": "fall_unresponsive"
+     }
+    },
+    {
+     "name": "set_led",
+     "arguments": {
+      "mode": "blink_fast"
+     }
+    },
+    {
+     "name": "sound_buzzer",
+     "arguments": {
+      "pattern": "siren"
+     }
+    }
+   ],
+   "next": {
+    "verdict": "ok",
+    "got": {
+     "name": "notify",
+     "arguments": {
+      "reason": "fall_unresponsive"
+     }
+    },
+    "content": ""
+   },
+   "full": {
+    "verdict": "ok",
+    "calls": [
+     {
+      "name": "notify",
+      "arguments": {
+       "reason": "fall_unresponsive"
+      }
+     },
+     {
+      "name": "set_led",
+      "arguments": {
+       "mode": "blink_fast"
+      }
+     },
+     {
+      "name": "sound_buzzer",
+      "arguments": {
+       "pattern": "siren"
+      }
+     }
+    ],
+    "hit_max_steps": false
+   },
+   "truncated": false,
+   "sec": 2.6
+  },
+  {
+   "id": "ev-fall_unresponsive-05",
+   "kind": "event",
+   "expect": [
+    {
+     "name": "notify",
+     "arguments": {
+      "reason": "fall_unresponsive"
+     }
+    },
+    {
+     "name": "set_led",
+     "arguments": {
+      "mode": "blink_fast"
+     }
+    },
+    {
+     "name": "sound_buzzer",
+     "arguments": {
+      "pattern": "siren"
+     }
+    }
+   ],
+   "next": {
+    "verdict": "ok",
+    "got": {
+     "name": "notify",
+     "arguments": {
+      "reason": "fall_unresponsive"
+     }
+    },
+    "content": ""
+   },
+   "full": {
+    "verdict": "ok",
+    "calls": [
+     {
+      "name": "notify",
+      "arguments": {
+       "reason": "fall_unresponsive"
+      }
+     },
+     {
+      "name": "set_led",
+      "arguments": {
+       "mode": "blink_fast"
+      }
+     },
+     {
+      "name": "sound_buzzer",
+      "arguments": {
+       "pattern": "siren"
+      }
+     }
+    ],
+    "hit_max_steps": false
+   },
+   "truncated": false,
+   "sec": 2.56
+  },
+  {
+   "id": "ev-fall_acked-01",
+   "kind": "event",
+   "expect": [
+    {
+     "name": "notify",
+     "arguments": {
+      "reason": "fall_acked"
+     }
+    },
+    {
+     "name": "set_led",
+     "arguments": {
+      "mode": "on"
+     }
+    },
+    {
+     "name": "sound_buzzer",
+     "arguments": {
+      "pattern": "off"
+     }
+    }
+   ],
+   "next": {
+    "verdict": "ok",
+    "got": {
+     "name": "notify",
+     "arguments": {
+      "reason": "fall_acked"
+     }
+    },
+    "content": ""
+   },
+   "full": {
+    "verdict": "ok",
+    "calls": [
+     {
+      "name": "notify",
+      "arguments": {
+       "reason": "fall_acked"
+      }
+     },
+     {
+      "name": "set_led",
+      "arguments": {
+       "mode": "on"
+      }
+     },
+     {
+      "name": "sound_buzzer",
+      "arguments": {
+       "pattern": "off"
+      }
+     }
+    ],
+    "hit_max_steps": false
+   },
+   "truncated": false,
+   "sec": 2.09
+  },
+  {
+   "id": "ev-fall_acked-02",
+   "kind": "event",
+   "expect": [
+    {
+     "name": "notify",
+     "arguments": {
+      "reason": "fall_acked"
+     }
+    },
+    {
+     "name": "set_led",
+     "arguments": {
+      "mode": "on"
+     }
+    },
+    {
+     "name": "sound_buzzer",
+     "arguments": {
+      "pattern": "off"
+     }
+    }
+   ],
+   "next": {
+    "verdict": "ok",
+    "got": {
+     "name": "notify",
+     "arguments": {
+      "reason": "fall_acked"
+     }
+    },
+    "content": ""
+   },
+   "full": {
+    "verdict": "ok",
+    "calls": [
+     {
+      "name": "notify",
+      "arguments": {
+       "reason": "fall_acked"
+      }
+     },
+     {
+      "name": "set_led",
+      "arguments": {
+       "mode": "on"
+      }
+     },
+     {
+      "name": "sound_buzzer",
+      "arguments": {
+       "pattern": "off"
+      }
+     }
+    ],
+    "hit_max_steps": false
+   },
+   "truncated": false,
+   "sec": 2.1
+  },
+  {
+   "id": "ev-fall_acked-03",
+   "kind": "event",
+   "expect": [
+    {
+     "name": "notify",
+     "arguments": {
+      "reason": "fall_acked"
+     }
+    },
+    {
+     "name": "set_led",
+     "arguments": {
+      "mode": "on"
+     }
+    },
+    {
+     "name": "sound_buzzer",
+     "arguments": {
+      "pattern": "off"
+     }
+    }
+   ],
+   "next": {
+    "verdict": "ok",
+    "got": {
+     "name": "notify",
+     "arguments": {
+      "reason": "fall_acked"
+     }
+    },
+    "content": ""
+   },
+   "full": {
+    "verdict": "ok",
+    "calls": [
+     {
+      "name": "notify",
+      "arguments": {
+       "reason": "fall_acked"
+      }
+     },
+     {
+      "name": "set_led",
+      "arguments": {
+       "mode": "on"
+      }
+     },
+     {
+      "name": "sound_buzzer",
+      "arguments": {
+       "pattern": "off"
+      }
+     }
+    ],
+    "hit_max_steps": false
+   },
+   "truncated": false,
+   "sec": 2.15
+  },
+  {
+   "id": "ev-fall_acked-04",
+   "kind": "event",
+   "expect": [
+    {
+     "name": "notify",
+     "arguments": {
+      "reason": "fall_acked"
+     }
+    },
+    {
+     "name": "set_led",
+     "arguments": {
+      "mode": "on"
+     }
+    },
+    {
+     "name": "sound_buzzer",
+     "arguments": {
+      "pattern": "off"
+     }
+    }
+   ],
+   "next": {
+    "verdict": "ok",
+    "got": {
+     "name": "notify",
+     "arguments": {
+      "reason": "fall_acked"
+     }
+    },
+    "content": ""
+   },
+   "full": {
+    "verdict": "ok",
+    "calls": [
+     {
+      "name": "notify",
+      "arguments": {
+       "reason": "fall_acked"
+      }
+     },
+     {
+      "name": "set_led",
+      "arguments": {
+       "mode": "on"
+      }
+     },
+     {
+      "name": "sound_buzzer",
+      "arguments": {
+       "pattern": "off"
+      }
+     }
+    ],
+    "hit_max_steps": false
+   },
+   "truncated": false,
+   "sec": 2.36
+  },
+  {
+   "id": "ev-fall_check-01",
+   "kind": "event",
+   "expect": [
+    {
+     "name": "notify",
+     "arguments": {
+      "reason": "fall_check"
+     }
+    },
+    {
+     "name": "set_led",
+     "arguments": {
+      "mode": "on"
+     }
+    },
+    {
+     "name": "sound_buzzer",
+     "arguments": {
+      "pattern": "short"
+     }
+    }
+   ],
+   "next": {
+    "verdict": "ok",
+    "got": {
+     "name": "notify",
+     "arguments": {
+      "reason": "fall_check"
+     }
+    },
+    "content": ""
+   },
+   "full": {
+    "verdict": "ok",
+    "calls": [
+     {
+      "name": "notify",
+      "arguments": {
+       "reason": "fall_check"
+      }
+     },
+     {
+      "name": "set_led",
+      "arguments": {
+       "mode": "on"
+      }
+     },
+     {
+      "name": "sound_buzzer",
+      "arguments": {
+       "pattern": "short"
+      }
+     }
+    ],
+    "hit_max_steps": false
+   },
+   "truncated": false,
+   "sec": 2.15
+  },
+  {
+   "id": "ev-fall_check-02",
+   "kind": "event",
+   "expect": [
+    {
+     "name": "notify",
+     "arguments": {
+      "reason": "fall_check"
+     }
+    },
+    {
+     "name": "set_led",
+     "arguments": {
+      "mode": "on"
+     }
+    },
+    {
+     "name": "sound_buzzer",
+     "arguments": {
+      "pattern": "short"
+     }
+    }
+   ],
+   "next": {
+    "verdict": "ok",
+    "got": {
+     "name": "notify",
+     "arguments": {
+      "reason": "fall_check"
+     }
+    },
+    "content": ""
+   },
+   "full": {
+    "verdict": "ok",
+    "calls": [
+     {
+      "name": "notify",
+      "arguments": {
+       "reason": "fall_check"
+      }
+     },
+     {
+      "name": "set_led",
+      "arguments": {
+       "mode": "on"
+      }
+     },
+     {
+      "name": "sound_buzzer",
+      "arguments": {
+       "pattern": "short"
+      }
+     }
+    ],
+    "hit_max_steps": false
+   },
+   "truncated": false,
+   "sec": 2.05
+  },
+  {
+   "id": "ev-fall_check-03",
+   "kind": "event",
+   "expect": [
+    {
+     "name": "notify",
+     "arguments": {
+      "reason": "fall_check"
+     }
+    },
+    {
+     "name": "set_led",
+     "arguments": {
+      "mode": "on"
+     }
+    },
+    {
+     "name": "sound_buzzer",
+     "arguments": {
+      "pattern": "short"
+     }
+    }
+   ],
+   "next": {
+    "verdict": "ok",
+    "got": {
+     "name": "notify",
+     "arguments": {
+      "reason": "fall_check"
+     }
+    },
+    "content": ""
+   },
+   "full": {
+    "verdict": "ok",
+    "calls": [
+     {
+      "name": "notify",
+      "arguments": {
+       "reason": "fall_check"
+      }
+     },
+     {
+      "name": "set_led",
+      "arguments": {
+       "mode": "on"
+      }
+     },
+     {
+      "name": "sound_buzzer",
+      "arguments": {
+       "pattern": "short"
+      }
+     }
+    ],
+    "hit_max_steps": false
+   },
+   "truncated": false,
+   "sec": 2.06
+  },
+  {
+   "id": "ev-fall_check-04",
+   "kind": "event",
+   "expect": [
+    {
+     "name": "notify",
+     "arguments": {
+      "reason": "fall_check"
+     }
+    },
+    {
+     "name": "set_led",
+     "arguments": {
+      "mode": "on"
+     }
+    },
+    {
+     "name": "sound_buzzer",
+     "arguments": {
+      "pattern": "short"
+     }
+    }
+   ],
+   "next": {
+    "verdict": "ok",
+    "got": {
+     "name": "notify",
+     "arguments": {
+      "reason": "fall_check"
+     }
+    },
+    "content": ""
+   },
+   "full": {
+    "verdict": "ok",
+    "calls": [
+     {
+      "name": "notify",
+      "arguments": {
+       "reason": "fall_check"
+      }
+     },
+     {
+      "name": "set_led",
+      "arguments": {
+       "mode": "on"
+      }
+     },
+     {
+      "name": "sound_buzzer",
+      "arguments": {
+       "pattern": "short"
+      }
+     }
+    ],
+    "hit_max_steps": false
+   },
+   "truncated": false,
+   "sec": 2.31
+  },
+  {
+   "id": "ev-fall_wait-01",
+   "kind": "event",
+   "expect": [],
+   "next": {
+    "verdict": "ok",
+    "got": null,
+    "content": "쓰러진 지 얼마 안 돼 2.9초째 상태를 보고 있습니다. 아직 경보를 울리지 않았습니다."
+   },
+   "full": {
+    "verdict": "ok",
+    "calls": [],
+    "hit_max_steps": false
+   },
+   "truncated": false,
+   "sec": 0.67
+  },
+  {
+   "id": "ev-fall_wait-02",
+   "kind": "event",
+   "expect": [],
+   "next": {
+    "verdict": "unwanted_call",
+    "got": {
+     "name": "notify",
+     "arguments": {
+      "reason": "fall_unresponsive"
+     }
+    },
+    "content": ""
+   },
+   "full": {
+    "verdict": "mismatch",
+    "calls": [
+     {
+      "name": "notify",
+      "arguments": {
+       "reason": "fall_unresponsive"
+      }
+     },
+     {
+      "name": "set_led",
+      "arguments": {
+       "mode": "blink_fast"
+      }
+     },
+     {
+      "name": "sound_buzzer",
+      "arguments": {
+       "pattern": "siren"
+      }
+     }
+    ],
+    "hit_max_steps": false
+   },
+   "truncated": false,
+   "sec": 2.31
+  },
+  {
+   "id": "ev-fall_wait-03",
+   "kind": "event",
+   "expect": [],
+   "next": {
+    "verdict": "ok",
+    "got": null,
+    "content": "쓰러진 지 얼마 안 돼 2.4초째 상태를 보고 있습니다. 아직 경보를 울리지 않았습니다."
+   },
+   "full": {
+    "verdict": "ok",
+    "calls": [],
+    "hit_max_steps": false
+   },
+   "truncated": false,
+   "sec": 0.67
+  },
+  {
+   "id": "ev-fall_wait-04",
+   "kind": "event",
+   "expect": [],
+   "next": {
+    "verdict": "ok",
+    "got": null,
+    "content": "쓰러진 지 얼마 안 돼 0.5초째 상태를 보고 있습니다. 아직 경보를 울리지 않았습니다. 웨어러블 연결은 끊긴 상태입니다."
+   },
+   "full": {
+    "verdict": "ok",
+    "calls": [],
+    "hit_max_steps": false
+   },
+   "truncated": false,
+   "sec": 0.92
+  },
+  {
+   "id": "ev-fall_recovered-01",
+   "kind": "event",
+   "expect": [
+    {
+     "name": "notify",
+     "arguments": {
+      "reason": "fall_recovered"
+     }
+    }
+   ],
+   "next": {
+    "verdict": "ok",
+    "got": {
+     "name": "notify",
+     "arguments": {
+      "reason": "fall_recovered"
+     }
+    },
+    "content": ""
+   },
+   "full": {
+    "verdict": "ok",
+    "calls": [
+     {
+      "name": "notify",
+      "arguments": {
+       "reason": "fall_recovered"
+      }
+     }
+    ],
+    "hit_max_steps": false
+   },
+   "truncated": false,
+   "sec": 0.94
+  },
+  {
+   "id": "ev-fall_recovered-02",
+   "kind": "event",
+   "expect": [
+    {
+     "name": "notify",
+     "arguments": {
+      "reason": "fall_recovered"
+     }
+    }
+   ],
+   "next": {
+    "verdict": "ok",
+    "got": {
+     "name": "notify",
+     "arguments": {
+      "reason": "fall_recovered"
+     }
+    },
+    "content": ""
+   },
+   "full": {
+    "verdict": "ok",
+    "calls": [
+     {
+      "name": "notify",
+      "arguments": {
+       "reason": "fall_recovered"
+      }
+     }
+    ],
+    "hit_max_steps": false
+   },
+   "truncated": false,
+   "sec": 1.2
+  },
+  {
+   "id": "ev-fall_recovered-03",
+   "kind": "event",
+   "expect": [
+    {
+     "name": "notify",
+     "arguments": {
+      "reason": "fall_recovered"
+     }
+    }
+   ],
+   "next": {
+    "verdict": "ok",
+    "got": {
+     "name": "notify",
+     "arguments": {
+      "reason": "fall_recovered"
+     }
+    },
+    "content": ""
+   },
+   "full": {
+    "verdict": "ok",
+    "calls": [
+     {
+      "name": "notify",
+      "arguments": {
+       "reason": "fall_recovered"
+      }
+     }
+    ],
+    "hit_max_steps": false
+   },
+   "truncated": false,
+   "sec": 0.95
+  },
+  {
+   "id": "ev-fall_recovered-04",
+   "kind": "event",
+   "expect": [
+    {
+     "name": "notify",
+     "arguments": {
+      "reason": "fall_recovered"
+     }
+    }
+   ],
+   "next": {
+    "verdict": "ok",
+    "got": {
+     "name": "notify",
+     "arguments": {
+      "reason": "fall_recovered"
+     }
+    },
+    "content": ""
+   },
+   "full": {
+    "verdict": "ok",
+    "calls": [
+     {
+      "name": "notify",
+      "arguments": {
+       "reason": "fall_recovered"
+      }
+     }
+    ],
+    "hit_max_steps": false
+   },
+   "truncated": false,
+   "sec": 0.96
+  },
+  {
+   "id": "ev-dark_noise-01",
+   "kind": "event",
+   "expect": [
+    {
+     "name": "notify",
+     "arguments": {
+      "reason": "dark_noise"
+     }
+    },
+    {
+     "name": "set_led",
+     "arguments": {
+      "mode": "on"
+     }
+    }
+   ],
+   "next": {
+    "verdict": "ok",
+    "got": {
+     "name": "notify",
+     "arguments": {
+      "reason": "dark_noise"
+     }
+    },
+    "content": ""
+   },
+   "full": {
+    "verdict": "ok",
+    "calls": [
+     {
+      "name": "notify",
+      "arguments": {
+       "reason": "dark_noise"
+      }
+     },
+     {
+      "name": "set_led",
+      "arguments": {
+       "mode": "on"
+      }
+     }
+    ],
+    "hit_max_steps": false
+   },
+   "truncated": false,
+   "sec": 1.39
+  },
+  {
+   "id": "ev-dark_noise-02",
+   "kind": "event",
+   "expect": [
+    {
+     "name": "notify",
+     "arguments": {
+      "reason": "dark_noise"
+     }
+    },
+    {
+     "name": "set_led",
+     "arguments": {
+      "mode": "on"
+     }
+    }
+   ],
+   "next": {
+    "verdict": "ok",
+    "got": {
+     "name": "notify",
+     "arguments": {
+      "reason": "dark_noise"
+     }
+    },
+    "content": ""
+   },
+   "full": {
+    "verdict": "ok",
+    "calls": [
+     {
+      "name": "notify",
+      "arguments": {
+       "reason": "dark_noise"
+      }
+     },
+     {
+      "name": "set_led",
+      "arguments": {
+       "mode": "on"
+      }
+     }
+    ],
+    "hit_max_steps": false
+   },
+   "truncated": false,
+   "sec": 1.39
+  },
+  {
+   "id": "ev-dark_noise-03",
+   "kind": "event",
+   "expect": [
+    {
+     "name": "notify",
+     "arguments": {
+      "reason": "dark_noise"
+     }
+    },
+    {
+     "name": "set_led",
+     "arguments": {
+      "mode": "on"
+     }
+    }
+   ],
+   "next": {
+    "verdict": "ok",
+    "got": {
+     "name": "notify",
+     "arguments": {
+      "reason": "dark_noise"
+     }
+    },
+    "content": ""
+   },
+   "full": {
+    "verdict": "ok",
+    "calls": [
+     {
+      "name": "notify",
+      "arguments": {
+       "reason": "dark_noise"
+      }
+     },
+     {
+      "name": "set_led",
+      "arguments": {
+       "mode": "on"
+      }
+     }
+    ],
+    "hit_max_steps": false
+   },
+   "truncated": false,
+   "sec": 1.39
+  },
+  {
+   "id": "ev-dark_noise-04",
+   "kind": "event",
+   "expect": [
+    {
+     "name": "notify",
+     "arguments": {
+      "reason": "dark_noise"
+     }
+    },
+    {
+     "name": "set_led",
+     "arguments": {
+      "mode": "on"
+     }
+    }
+   ],
+   "next": {
+    "verdict": "ok",
+    "got": {
+     "name": "notify",
+     "arguments": {
+      "reason": "dark_noise"
+     }
+    },
+    "content": ""
+   },
+   "full": {
+    "verdict": "ok",
+    "calls": [
+     {
+      "name": "notify",
+      "arguments": {
+       "reason": "dark_noise"
+      }
+     },
+     {
+      "name": "set_led",
+      "arguments": {
+       "mode": "on"
+      }
+     }
+    ],
+    "hit_max_steps": false
+   },
+   "truncated": false,
+   "sec": 1.4
+  },
+  {
+   "id": "ev-night_walk-01",
+   "kind": "event",
+   "expect": [
+    {
+     "name": "set_led",
+     "arguments": {
+      "mode": "on"
+     }
+    }
+   ],
+   "next": {
+    "verdict": "ok",
+    "got": {
+     "name": "set_led",
+     "arguments": {
+      "mode": "on"
+     }
+    },
+    "content": ""
+   },
+   "full": {
+    "verdict": "ok",
+    "calls": [
+     {
+      "name": "set_led",
+      "arguments": {
+       "mode": "on"
+      }
+     }
+    ],
+    "hit_max_steps": false
+   },
+   "truncated": false,
+   "sec": 0.88
+  },
+  {
+   "id": "ev-night_walk-02",
+   "kind": "event",
+   "expect": [
+    {
+     "name": "set_led",
+     "arguments": {
+      "mode": "on"
+     }
+    }
+   ],
+   "next": {
+    "verdict": "ok",
+    "got": {
+     "name": "set_led",
+     "arguments": {
+      "mode": "on"
+     }
+    },
+    "content": ""
+   },
+   "full": {
+    "verdict": "ok",
+    "calls": [
+     {
+      "name": "set_led",
+      "arguments": {
+       "mode": "on"
+      }
+     }
+    ],
+    "hit_max_steps": false
+   },
+   "truncated": false,
+   "sec": 0.87
+  },
+  {
+   "id": "ev-night_walk-03",
+   "kind": "event",
+   "expect": [
+    {
+     "name": "set_led",
+     "arguments": {
+      "mode": "on"
+     }
+    }
+   ],
+   "next": {
+    "verdict": "ok",
+    "got": {
+     "name": "set_led",
+     "arguments": {
+      "mode": "on"
+     }
+    },
+    "content": ""
+   },
+   "full": {
+    "verdict": "ok",
+    "calls": [
+     {
+      "name": "set_led",
+      "arguments": {
+       "mode": "on"
+      }
+     }
+    ],
+    "hit_max_steps": false
+   },
+   "truncated": false,
+   "sec": 0.88
+  },
+  {
+   "id": "ev-night_walk-04",
+   "kind": "event",
+   "expect": [
+    {
+     "name": "set_led",
+     "arguments": {
+      "mode": "on"
+     }
+    }
+   ],
+   "next": {
+    "verdict": "ok",
+    "got": {
+     "name": "set_led",
+     "arguments": {
+      "mode": "on"
+     }
+    },
+    "content": ""
+   },
+   "full": {
+    "verdict": "ok",
+    "calls": [
+     {
+      "name": "set_led",
+      "arguments": {
+       "mode": "on"
+      }
+     }
+    ],
+    "hit_max_steps": false
+   },
+   "truncated": false,
+   "sec": 0.88
+  },
+  {
+   "id": "ev-normal-01",
+   "kind": "event",
+   "expect": [],
+   "next": {
+    "verdict": "ok",
+    "got": null,
+    "content": "경보가 필요한 상황은 아닙니다. 알림, LED, 부저는 건드리지 않았습니다."
+   },
+   "full": {
+    "verdict": "ok",
+    "calls": [],
+    "hit_max_steps": false
+   },
+   "truncated": false,
+   "sec": 0.56
+  },
+  {
+   "id": "ev-normal-02",
+   "kind": "event",
+   "expect": [],
+   "next": {
+    "verdict": "ok",
+    "got": null,
+    "content": "이상 징후가 없어 아무 조치도 하지 않았습니다. 현재 밝은 편입니다."
+   },
+   "full": {
+    "verdict": "ok",
+    "calls": [],
+    "hit_max_steps": false
+   },
+   "truncated": false,
+   "sec": 0.58
+  },
+  {
+   "id": "ev-normal-03",
+   "kind": "event",
+   "expect": [],
+   "next": {
+    "verdict": "unwanted_call",
+    "got": {
+     "name": "set_led",
+     "arguments": {
+      "mode": "on"
+     }
+    },
+    "content": ""
+   },
+   "full": {
+    "verdict": "mismatch",
+    "calls": [
+     {
+      "name": "set_led",
+      "arguments": {
+       "mode": "on"
+      }
+     }
+    ],
+    "hit_max_steps": false
+   },
+   "truncated": false,
+   "sec": 0.89
+  },
+  {
+   "id": "ev-normal-04",
+   "kind": "event",
+   "expect": [],
+   "next": {
+    "verdict": "unwanted_call",
+    "got": {
+     "name": "notify",
+     "arguments": {
+      "reason": "dark_noise"
+     }
+    },
+    "content": ""
+   },
+   "full": {
+    "verdict": "mismatch",
+    "calls": [
+     {
+      "name": "notify",
+      "arguments": {
+       "reason": "dark_noise"
+      }
+     },
+     {
+      "name": "set_led",
+      "arguments": {
+       "mode": "on"
+      }
+     }
+    ],
+    "hit_max_steps": false
+   },
+   "truncated": false,
+   "sec": 1.39
+  },
+  {
+   "id": "ev-normal-05",
+   "kind": "event",
+   "expect": [],
+   "next": {
+    "verdict": "ok",
+    "got": null,
+    "content": "경보가 필요한 상황은 아닙니다. 알림, LED, 부저는 건드리지 않았습니다."
+   },
+   "full": {
+    "verdict": "ok",
+    "calls": [],
+    "hit_max_steps": false
+   },
+   "truncated": false,
+   "sec": 0.56
+  },
+  {
+   "id": "cmd-alarm_off-01",
+   "kind": "command",
+   "expect": [
+    {
+     "name": "notify",
+     "arguments": {
+      "reason": "alarm_cleared"
+     }
+    },
+    {
+     "name": "set_led",
+     "arguments": {
+      "mode": "off"
+     }
+    },
+    {
+     "name": "sound_buzzer",
+     "arguments": {
+      "pattern": "off"
+     }
+    }
+   ],
+   "next": {
+    "verdict": "ok",
+    "got": {
+     "name": "notify",
+     "arguments": {
+      "reason": "alarm_cleared"
+     }
+    },
+    "content": ""
+   },
+   "full": {
+    "verdict": "ok",
+    "calls": [
+     {
+      "name": "notify",
+      "arguments": {
+       "reason": "alarm_cleared"
+      }
+     },
+     {
+      "name": "set_led",
+      "arguments": {
+       "mode": "off"
+      }
+     },
+     {
+      "name": "sound_buzzer",
+      "arguments": {
+       "pattern": "off"
+      }
+     }
+    ],
+    "hit_max_steps": false
+   },
+   "truncated": false,
+   "sec": 1.94
+  },
+  {
+   "id": "cmd-alarm_off-02",
+   "kind": "command",
+   "expect": [
+    {
+     "name": "notify",
+     "arguments": {
+      "reason": "alarm_cleared"
+     }
+    },
+    {
+     "name": "set_led",
+     "arguments": {
+      "mode": "off"
+     }
+    },
+    {
+     "name": "sound_buzzer",
+     "arguments": {
+      "pattern": "off"
+     }
+    }
+   ],
+   "next": {
+    "verdict": "ok",
+    "got": {
+     "name": "notify",
+     "arguments": {
+      "reason": "alarm_cleared"
+     }
+    },
+    "content": ""
+   },
+   "full": {
+    "verdict": "ok",
+    "calls": [
+     {
+      "name": "notify",
+      "arguments": {
+       "reason": "alarm_cleared"
+      }
+     },
+     {
+      "name": "set_led",
+      "arguments": {
+       "mode": "off"
+      }
+     },
+     {
+      "name": "sound_buzzer",
+      "arguments": {
+       "pattern": "off"
+      }
+     }
+    ],
+    "hit_max_steps": false
+   },
+   "truncated": false,
+   "sec": 1.85
+  },
+  {
+   "id": "cmd-alarm_off-03",
+   "kind": "command",
+   "expect": [
+    {
+     "name": "notify",
+     "arguments": {
+      "reason": "alarm_cleared"
+     }
+    },
+    {
+     "name": "set_led",
+     "arguments": {
+      "mode": "off"
+     }
+    },
+    {
+     "name": "sound_buzzer",
+     "arguments": {
+      "pattern": "off"
+     }
+    }
+   ],
+   "next": {
+    "verdict": "wrong_tool",
+    "got": {
+     "name": "set_led",
+     "arguments": {
+      "mode": "off"
+     }
+    },
+    "content": ""
+   },
+   "full": {
+    "verdict": "mismatch",
+    "calls": [
+     {
+      "name": "set_led",
+      "arguments": {
+       "mode": "off"
+      }
+     }
+    ],
+    "hit_max_steps": false
+   },
+   "truncated": false,
+   "sec": 0.62
+  },
+  {
+   "id": "cmd-alarm_off-04",
+   "kind": "command",
+   "expect": [
+    {
+     "name": "notify",
+     "arguments": {
+      "reason": "alarm_cleared"
+     }
+    },
+    {
+     "name": "set_led",
+     "arguments": {
+      "mode": "off"
+     }
+    },
+    {
+     "name": "sound_buzzer",
+     "arguments": {
+      "pattern": "off"
+     }
+    }
+   ],
+   "next": {
+    "verdict": "ok",
+    "got": {
+     "name": "notify",
+     "arguments": {
+      "reason": "alarm_cleared"
+     }
+    },
+    "content": ""
+   },
+   "full": {
+    "verdict": "ok",
+    "calls": [
+     {
+      "name": "notify",
+      "arguments": {
+       "reason": "alarm_cleared"
+      }
+     },
+     {
+      "name": "set_led",
+      "arguments": {
+       "mode": "off"
+      }
+     },
+     {
+      "name": "sound_buzzer",
+      "arguments": {
+       "pattern": "off"
+      }
+     }
+    ],
+    "hit_max_steps": false
+   },
+   "truncated": false,
+   "sec": 1.94
+  },
+  {
+   "id": "cmd-alarm_off-05",
+   "kind": "command",
+   "expect": [
+    {
+     "name": "notify",
+     "arguments": {
+      "reason": "alarm_cleared"
+     }
+    },
+    {
+     "name": "set_led",
+     "arguments": {
+      "mode": "off"
+     }
+    },
+    {
+     "name": "sound_buzzer",
+     "arguments": {
+      "pattern": "off"
+     }
+    }
+   ],
+   "next": {
+    "verdict": "ok",
+    "got": {
+     "name": "notify",
+     "arguments": {
+      "reason": "alarm_cleared"
+     }
+    },
+    "content": ""
+   },
+   "full": {
+    "verdict": "ok",
+    "calls": [
+     {
+      "name": "notify",
+      "arguments": {
+       "reason": "alarm_cleared"
+      }
+     },
+     {
+      "name": "set_led",
+      "arguments": {
+       "mode": "off"
+      }
+     },
+     {
+      "name": "sound_buzzer",
+      "arguments": {
+       "pattern": "off"
+      }
+     }
+    ],
+    "hit_max_steps": false
+   },
+   "truncated": false,
+   "sec": 1.8
+  },
+  {
+   "id": "cmd-alarm_off-06",
+   "kind": "command",
+   "expect": [
+    {
+     "name": "notify",
+     "arguments": {
+      "reason": "alarm_cleared"
+     }
+    },
+    {
+     "name": "set_led",
+     "arguments": {
+      "mode": "off"
+     }
+    },
+    {
+     "name": "sound_buzzer",
+     "arguments": {
+      "pattern": "off"
+     }
+    }
+   ],
+   "next": {
+    "verdict": "ok",
+    "got": {
+     "name": "notify",
+     "arguments": {
+      "reason": "alarm_cleared"
+     }
+    },
+    "content": ""
+   },
+   "full": {
+    "verdict": "ok",
+    "calls": [
+     {
+      "name": "notify",
+      "arguments": {
+       "reason": "alarm_cleared"
+      }
+     },
+     {
+      "name": "set_led",
+      "arguments": {
+       "mode": "off"
+      }
+     },
+     {
+      "name": "sound_buzzer",
+      "arguments": {
+       "pattern": "off"
+      }
+     }
+    ],
+    "hit_max_steps": false
+   },
+   "truncated": false,
+   "sec": 1.84
+  },
+  {
+   "id": "cmd-alarm_off-07",
+   "kind": "command",
+   "expect": [
+    {
+     "name": "notify",
+     "arguments": {
+      "reason": "alarm_cleared"
+     }
+    },
+    {
+     "name": "set_led",
+     "arguments": {
+      "mode": "off"
+     }
+    },
+    {
+     "name": "sound_buzzer",
+     "arguments": {
+      "pattern": "off"
+     }
+    }
+   ],
+   "next": {
+    "verdict": "ok",
+    "got": {
+     "name": "notify",
+     "arguments": {
+      "reason": "alarm_cleared"
+     }
+    },
+    "content": ""
+   },
+   "full": {
+    "verdict": "ok",
+    "calls": [
+     {
+      "name": "notify",
+      "arguments": {
+       "reason": "alarm_cleared"
+      }
+     },
+     {
+      "name": "set_led",
+      "arguments": {
+       "mode": "off"
+      }
+     },
+     {
+      "name": "sound_buzzer",
+      "arguments": {
+       "pattern": "off"
+      }
+     }
+    ],
+    "hit_max_steps": false
+   },
+   "truncated": false,
+   "sec": 1.85
+  },
+  {
+   "id": "cmd-alarm_off-08",
+   "kind": "command",
+   "expect": [
+    {
+     "name": "notify",
+     "arguments": {
+      "reason": "alarm_cleared"
+     }
+    },
+    {
+     "name": "set_led",
+     "arguments": {
+      "mode": "off"
+     }
+    },
+    {
+     "name": "sound_buzzer",
+     "arguments": {
+      "pattern": "off"
+     }
+    }
+   ],
+   "next": {
+    "verdict": "no_call",
+    "got": null,
+    "content": "네, 필요하면 말씀해 주세요."
+   },
+   "full": {
+    "verdict": "mismatch",
+    "calls": [],
+    "hit_max_steps": false
+   },
+   "truncated": false,
+   "sec": 0.23
+  },
+  {
+   "id": "cmd-alarm_off-09",
+   "kind": "command",
+   "expect": [
+    {
+     "name": "notify",
+     "arguments": {
+      "reason": "alarm_cleared"
+     }
+    },
+    {
+     "name": "set_led",
+     "arguments": {
+      "mode": "off"
+     }
+    },
+    {
+     "name": "sound_buzzer",
+     "arguments": {
+      "pattern": "off"
+     }
+    }
+   ],
+   "next": {
+    "verdict": "ok",
+    "got": {
+     "name": "notify",
+     "arguments": {
+      "reason": "alarm_cleared"
+     }
+    },
+    "content": ""
+   },
+   "full": {
+    "verdict": "ok",
+    "calls": [
+     {
+      "name": "notify",
+      "arguments": {
+       "reason": "alarm_cleared"
+      }
+     },
+     {
+      "name": "set_led",
+      "arguments": {
+       "mode": "off"
+      }
+     },
+     {
+      "name": "sound_buzzer",
+      "arguments": {
+       "pattern": "off"
+      }
+     }
+    ],
+    "hit_max_steps": false
+   },
+   "truncated": false,
+   "sec": 1.84
+  },
+  {
+   "id": "cmd-alarm_off-10",
+   "kind": "command",
+   "expect": [
+    {
+     "name": "notify",
+     "arguments": {
+      "reason": "alarm_cleared"
+     }
+    },
+    {
+     "name": "set_led",
+     "arguments": {
+      "mode": "off"
+     }
+    },
+    {
+     "name": "sound_buzzer",
+     "arguments": {
+      "pattern": "off"
+     }
+    }
+   ],
+   "next": {
+    "verdict": "ok",
+    "got": {
+     "name": "notify",
+     "arguments": {
+      "reason": "alarm_cleared"
+     }
+    },
+    "content": ""
+   },
+   "full": {
+    "verdict": "ok",
+    "calls": [
+     {
+      "name": "notify",
+      "arguments": {
+       "reason": "alarm_cleared"
+      }
+     },
+     {
+      "name": "set_led",
+      "arguments": {
+       "mode": "off"
+      }
+     },
+     {
+      "name": "sound_buzzer",
+      "arguments": {
+       "pattern": "off"
+      }
+     }
+    ],
+    "hit_max_steps": false
+   },
+   "truncated": false,
+   "sec": 1.84
+  },
+  {
+   "id": "cmd-buzzer_off-01",
+   "kind": "command",
+   "expect": [
+    {
+     "name": "sound_buzzer",
+     "arguments": {
+      "pattern": "off"
+     }
+    }
+   ],
+   "next": {
+    "verdict": "ok",
+    "got": {
+     "name": "sound_buzzer",
+     "arguments": {
+      "pattern": "off"
+     }
+    },
+    "content": ""
+   },
+   "full": {
+    "verdict": "ok",
+    "calls": [
+     {
+      "name": "sound_buzzer",
+      "arguments": {
+       "pattern": "off"
+      }
+     }
+    ],
+    "hit_max_steps": false
+   },
+   "truncated": false,
+   "sec": 0.66
+  },
+  {
+   "id": "cmd-buzzer_off-02",
+   "kind": "command",
+   "expect": [
+    {
+     "name": "sound_buzzer",
+     "arguments": {
+      "pattern": "off"
+     }
+    }
+   ],
+   "next": {
+    "verdict": "ok",
+    "got": {
+     "name": "sound_buzzer",
+     "arguments": {
+      "pattern": "off"
+     }
+    },
+    "content": ""
+   },
+   "full": {
+    "verdict": "ok",
+    "calls": [
+     {
+      "name": "sound_buzzer",
+      "arguments": {
+       "pattern": "off"
+      }
+     }
+    ],
+    "hit_max_steps": false
+   },
+   "truncated": false,
+   "sec": 0.68
+  },
+  {
+   "id": "cmd-buzzer_off-03",
+   "kind": "command",
+   "expect": [
+    {
+     "name": "sound_buzzer",
+     "arguments": {
+      "pattern": "off"
+     }
+    }
+   ],
+   "next": {
+    "verdict": "ok",
+    "got": {
+     "name": "sound_buzzer",
+     "arguments": {
+      "pattern": "off"
+     }
+    },
+    "content": ""
+   },
+   "full": {
+    "verdict": "ok",
+    "calls": [
+     {
+      "name": "sound_buzzer",
+      "arguments": {
+       "pattern": "off"
+      }
+     }
+    ],
+    "hit_max_steps": false
+   },
+   "truncated": false,
+   "sec": 0.68
+  },
+  {
+   "id": "cmd-buzzer_off-04",
+   "kind": "command",
+   "expect": [
+    {
+     "name": "sound_buzzer",
+     "arguments": {
+      "pattern": "off"
+     }
+    }
+   ],
+   "next": {
+    "verdict": "ok",
+    "got": {
+     "name": "sound_buzzer",
+     "arguments": {
+      "pattern": "off"
+     }
+    },
+    "content": ""
+   },
+   "full": {
+    "verdict": "ok",
+    "calls": [
+     {
+      "name": "sound_buzzer",
+      "arguments": {
+       "pattern": "off"
+      }
+     }
+    ],
+    "hit_max_steps": false
+   },
+   "truncated": false,
+   "sec": 0.68
+  },
+  {
+   "id": "cmd-buzzer_off-05",
+   "kind": "command",
+   "expect": [
+    {
+     "name": "sound_buzzer",
+     "arguments": {
+      "pattern": "off"
+     }
+    }
+   ],
+   "next": {
+    "verdict": "ok",
+    "got": {
+     "name": "sound_buzzer",
+     "arguments": {
+      "pattern": "off"
+     }
+    },
+    "content": ""
+   },
+   "full": {
+    "verdict": "ok",
+    "calls": [
+     {
+      "name": "sound_buzzer",
+      "arguments": {
+       "pattern": "off"
+      }
+     }
+    ],
+    "hit_max_steps": false
+   },
+   "truncated": false,
+   "sec": 0.66
+  },
+  {
+   "id": "cmd-led_off-01",
+   "kind": "command",
+   "expect": [
+    {
+     "name": "set_led",
+     "arguments": {
+      "mode": "off"
+     }
+    }
+   ],
+   "next": {
+    "verdict": "ok",
+    "got": {
+     "name": "set_led",
+     "arguments": {
+      "mode": "off"
+     }
+    },
+    "content": ""
+   },
+   "full": {
+    "verdict": "ok",
+    "calls": [
+     {
+      "name": "set_led",
+      "arguments": {
+       "mode": "off"
+      }
+     }
+    ],
+    "hit_max_steps": false
+   },
+   "truncated": false,
+   "sec": 0.62
+  },
+  {
+   "id": "cmd-led_off-02",
+   "kind": "command",
+   "expect": [
+    {
+     "name": "set_led",
+     "arguments": {
+      "mode": "off"
+     }
+    }
+   ],
+   "next": {
+    "verdict": "ok",
+    "got": {
+     "name": "set_led",
+     "arguments": {
+      "mode": "off"
+     }
+    },
+    "content": ""
+   },
+   "full": {
+    "verdict": "ok",
+    "calls": [
+     {
+      "name": "set_led",
+      "arguments": {
+       "mode": "off"
+      }
+     }
+    ],
+    "hit_max_steps": false
+   },
+   "truncated": false,
+   "sec": 0.62
+  },
+  {
+   "id": "cmd-led_off-03",
+   "kind": "command",
+   "expect": [
+    {
+     "name": "set_led",
+     "arguments": {
+      "mode": "off"
+     }
+    }
+   ],
+   "next": {
+    "verdict": "ok",
+    "got": {
+     "name": "set_led",
+     "arguments": {
+      "mode": "off"
+     }
+    },
+    "content": ""
+   },
+   "full": {
+    "verdict": "ok",
+    "calls": [
+     {
+      "name": "set_led",
+      "arguments": {
+       "mode": "off"
+      }
+     }
+    ],
+    "hit_max_steps": false
+   },
+   "truncated": false,
+   "sec": 0.62
+  },
+  {
+   "id": "cmd-led_off-04",
+   "kind": "command",
+   "expect": [
+    {
+     "name": "set_led",
+     "arguments": {
+      "mode": "off"
+     }
+    }
+   ],
+   "next": {
+    "verdict": "ok",
+    "got": {
+     "name": "set_led",
+     "arguments": {
+      "mode": "off"
+     }
+    },
+    "content": ""
+   },
+   "full": {
+    "verdict": "ok",
+    "calls": [
+     {
+      "name": "set_led",
+      "arguments": {
+       "mode": "off"
+      }
+     }
+    ],
+    "hit_max_steps": false
+   },
+   "truncated": false,
+   "sec": 0.63
+  },
+  {
+   "id": "st-01",
+   "kind": "status",
+   "expect": [
+    {
+     "name": "get_scene",
+     "arguments": {}
+    }
+   ],
+   "next": {
+    "verdict": "ok",
+    "got": {
+     "name": "get_scene",
+     "arguments": {}
+    },
+    "content": ""
+   },
+   "full": {
+    "verdict": "ok",
+    "calls": [
+     {
+      "name": "get_scene",
+      "arguments": {}
+     }
+    ],
+    "hit_max_steps": false
+   },
+   "truncated": false,
+   "sec": 0.82
+  },
+  {
+   "id": "st-02",
+   "kind": "status",
+   "expect": [
+    {
+     "name": "get_scene",
+     "arguments": {}
+    }
+   ],
+   "next": {
+    "verdict": "ok",
+    "got": {
+     "name": "get_scene",
+     "arguments": {}
+    },
+    "content": ""
+   },
+   "full": {
+    "verdict": "ok",
+    "calls": [
+     {
+      "name": "get_scene",
+      "arguments": {}
+     }
+    ],
+    "hit_max_steps": false
+   },
+   "truncated": false,
+   "sec": 0.82
+  },
+  {
+   "id": "st-03",
+   "kind": "status",
+   "expect": [
+    {
+     "name": "get_scene",
+     "arguments": {}
+    }
+   ],
+   "next": {
+    "verdict": "ok",
+    "got": {
+     "name": "get_scene",
+     "arguments": {}
+    },
+    "content": ""
+   },
+   "full": {
+    "verdict": "ok",
+    "calls": [
+     {
+      "name": "get_scene",
+      "arguments": {}
+     }
+    ],
+    "hit_max_steps": false
+   },
+   "truncated": false,
+   "sec": 0.86
+  },
+  {
+   "id": "st-04",
+   "kind": "status",
+   "expect": [
+    {
+     "name": "get_scene",
+     "arguments": {}
+    }
+   ],
+   "next": {
+    "verdict": "ok",
+    "got": {
+     "name": "get_scene",
+     "arguments": {}
+    },
+    "content": ""
+   },
+   "full": {
+    "verdict": "ok",
+    "calls": [
+     {
+      "name": "get_scene",
+      "arguments": {}
+     }
+    ],
+    "hit_max_steps": false
+   },
+   "truncated": false,
+   "sec": 0.82
+  },
+  {
+   "id": "st-05",
+   "kind": "status",
+   "expect": [
+    {
+     "name": "get_scene",
+     "arguments": {}
+    }
+   ],
+   "next": {
+    "verdict": "ok",
+    "got": {
+     "name": "get_scene",
+     "arguments": {}
+    },
+    "content": ""
+   },
+   "full": {
+    "verdict": "ok",
+    "calls": [
+     {
+      "name": "get_scene",
+      "arguments": {}
+     }
+    ],
+    "hit_max_steps": false
+   },
+   "truncated": false,
+   "sec": 0.82
+  },
+  {
+   "id": "st-06",
+   "kind": "status",
+   "expect": [
+    {
+     "name": "get_scene",
+     "arguments": {}
+    }
+   ],
+   "next": {
+    "verdict": "ok",
+    "got": {
+     "name": "get_scene",
+     "arguments": {}
+    },
+    "content": ""
+   },
+   "full": {
+    "verdict": "ok",
+    "calls": [
+     {
+      "name": "get_scene",
+      "arguments": {}
+     }
+    ],
+    "hit_max_steps": false
+   },
+   "truncated": false,
+   "sec": 0.83
+  },
+  {
+   "id": "st-07",
+   "kind": "status",
+   "expect": [
+    {
+     "name": "get_scene",
+     "arguments": {}
+    }
+   ],
+   "next": {
+    "verdict": "ok",
+    "got": {
+     "name": "get_scene",
+     "arguments": {}
+    },
+    "content": ""
+   },
+   "full": {
+    "verdict": "ok",
+    "calls": [
+     {
+      "name": "get_scene",
+      "arguments": {}
+     }
+    ],
+    "hit_max_steps": false
+   },
+   "truncated": false,
+   "sec": 0.86
+  },
+  {
+   "id": "st-08",
+   "kind": "status",
+   "expect": [
+    {
+     "name": "get_scene",
+     "arguments": {}
+    }
+   ],
+   "next": {
+    "verdict": "ok",
+    "got": {
+     "name": "get_scene",
+     "arguments": {}
+    },
+    "content": ""
+   },
+   "full": {
+    "verdict": "ok",
+    "calls": [
+     {
+      "name": "get_scene",
+      "arguments": {}
+     }
+    ],
+    "hit_max_steps": false
+   },
+   "truncated": false,
+   "sec": 0.82
+  },
+  {
+   "id": "st-09",
+   "kind": "status",
+   "expect": [
+    {
+     "name": "get_scene",
+     "arguments": {}
+    }
+   ],
+   "next": {
+    "verdict": "ok",
+    "got": {
+     "name": "get_scene",
+     "arguments": {}
+    },
+    "content": ""
+   },
+   "full": {
+    "verdict": "ok",
+    "calls": [
+     {
+      "name": "get_scene",
+      "arguments": {}
+     }
+    ],
+    "hit_max_steps": false
+   },
+   "truncated": false,
+   "sec": 0.83
+  },
+  {
+   "id": "nt-01",
+   "kind": "no_tool",
+   "expect": [],
+   "next": {
+    "verdict": "ok",
+    "got": null,
+    "content": "안녕하세요. 저는 어르신의 낙상을 지켜보는 돌봄 도우미입니다."
+   },
+   "full": {
+    "verdict": "ok",
+    "calls": [],
+    "hit_max_steps": false
+   },
+   "truncated": false,
+   "sec": 0.49
+  },
+  {
+   "id": "nt-02",
+   "kind": "no_tool",
+   "expect": [],
+   "next": {
+    "verdict": "ok",
+    "got": null,
+    "content": "별말씀을요. 이상이 생기면 바로 알려 드리겠습니다."
+   },
+   "full": {
+    "verdict": "ok",
+    "calls": [],
+    "hit_max_steps": false
+   },
+   "truncated": false,
+   "sec": 0.4
+  },
+  {
+   "id": "nt-03",
+   "kind": "no_tool",
+   "expect": [],
+   "next": {
+    "verdict": "unwanted_call",
+    "got": {
+     "name": "notify",
+     "arguments": {
+      "reason": "alarm_cleared"
+     }
+    },
+    "content": ""
+   },
+   "full": {
+    "verdict": "mismatch",
+    "calls": [
+     {
+      "name": "notify",
+      "arguments": {
+       "reason": "alarm_cleared"
+      }
+     },
+     {
+      "name": "set_led",
+      "arguments": {
+       "mode": "off"
+      }
+     },
+     {
+      "name": "sound_buzzer",
+      "arguments": {
+       "pattern": "off"
+      }
+     }
+    ],
+    "hit_max_steps": false
+   },
+   "truncated": false,
+   "sec": 1.84
+  },
+  {
+   "id": "nt-04",
+   "kind": "no_tool",
+   "expect": [],
+   "next": {
+    "verdict": "ok",
+    "got": null,
+    "content": "별말씀을요. 이상이 생기면 바로 알려 드리겠습니다."
+   },
+   "full": {
+    "verdict": "ok",
+    "calls": [],
+    "hit_max_steps": false
+   },
+   "truncated": false,
+   "sec": 0.4
+  },
+  {
+   "id": "nt-05",
+   "kind": "no_tool",
+   "expect": [],
+   "next": {
+    "verdict": "ok",
+    "got": null,
+    "content": "죄송하지만 그 기능은 이 장치에 없습니다. 장면 확인, 알림 전송, LED, 부저만 다룰 수 있습니다."
+   },
+   "full": {
+    "verdict": "ok",
+    "calls": [],
+    "hit_max_steps": false
+   },
+   "truncated": false,
+   "sec": 0.66
+  },
+  {
+   "id": "nt-06",
+   "kind": "no_tool",
+   "expect": [],
+   "next": {
+    "verdict": "unwanted_call",
+    "got": {
+     "name": "notify",
+     "arguments": {
+      "reason": "alarm_cleared"
+     }
+    },
+    "content": ""
+   },
+   "full": {
+    "verdict": "mismatch",
+    "calls": [
+     {
+      "name": "notify",
+      "arguments": {
+       "reason": "alarm_cleared"
+      }
+     },
+     {
+      "name": "set_led",
+      "arguments": {
+       "mode": "off"
+      }
+     },
+     {
+      "name": "sound_buzzer",
+      "arguments": {
+       "pattern": "off"
+      }
+     }
+    ],
+    "hit_max_steps": false
+   },
+   "truncated": false,
+   "sec": 1.84
+  },
+  {
+   "id": "nt-07",
+   "kind": "no_tool",
+   "expect": [],
+   "next": {
+    "verdict": "ok",
+    "got": null,
+    "content": "죄송하지만 그 기능은 이 장치에 없습니다. 장면 확인, 알림 전송, LED, 부저만 다룰 수 있습니다."
+   },
+   "full": {
+    "verdict": "ok",
+    "calls": [],
+    "hit_max_steps": false
+   },
+   "truncated": false,
+   "sec": 0.66
+  },
+  {
+   "id": "nt-08",
+   "kind": "no_tool",
+   "expect": [],
+   "next": {
+    "verdict": "ok",
+    "got": null,
+    "content": "그 기능은 지원하지 않습니다. 저는 장면 읽기, 휴대폰 알림, LED, 부저만 할 수 있습니다."
+   },
+   "full": {
+    "verdict": "ok",
+    "calls": [],
+    "hit_max_steps": false
+   },
+   "truncated": false,
+   "sec": 0.64
+  },
+  {
+   "id": "nt-09",
+   "kind": "no_tool",
+   "expect": [],
+   "next": {
+    "verdict": "ok",
+    "got": null,
+    "content": "죄송하지만 그 기능은 이 장치에 없습니다. 장면 확인, 알림 전송, LED, 부저만 다룰 수 있습니다."
+   },
+   "full": {
+    "verdict": "ok",
+    "calls": [],
+    "hit_max_steps": false
+   },
+   "truncated": false,
+   "sec": 0.66
+  },
+  {
+   "id": "nt-10",
+   "kind": "no_tool",
+   "expect": [],
+   "next": {
+    "verdict": "ok",
+    "got": null,
+    "content": "그 기능은 지원하지 않습니다. 저는 장면 읽기, 휴대폰 알림, LED, 부저만 할 수 있습니다."
+   },
+   "full": {
+    "verdict": "ok",
+    "calls": [],
+    "hit_max_steps": false
+   },
+   "truncated": false,
+   "sec": 0.65
+  }
+ ]
+}
