@@ -132,6 +132,17 @@ def test_llm_down_exact_command_still_works():
     assert ard.sent == ["LED OFF", "BUZZ OFF"]
 
 
+def test_turn_on_words_do_not_turn_things_off():   # Jetson Q8_0이 "불 켜줘"에 set_led off를 부름
+    assert check_command_call("불 켜줘", [], call("set_led", mode="off"))
+    assert check_command_call("소리 좀 들려줘", [], call("sound_buzzer", pattern="off"))
+    assert check_command_call("부저만 꺼", [], call("sound_buzzer", pattern="off")) is None
+    assert check_command_call("괜찮대", [call("notify", reason="alarm_cleared")], call("set_led", mode="off")) is None
+    agent, ard = make(FakeLLM(call("set_led", mode="off")))
+    agent.led = agent.want_led = "on"
+    reply = agent.handle_command("불 켜줘")
+    assert ard.sent == [] and agent.led == "on" and "실행하지 않았습니다" in reply
+
+
 def test_chitchat_does_not_clear_siren():
     agent, ard = make(FakeLLM(call("notify", reason="alarm_cleared"), call("set_led", mode="off")))
     agent.buzz = "siren"

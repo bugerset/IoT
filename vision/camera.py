@@ -70,6 +70,9 @@ def open_camera(source="csi", width: int = WIDTH, height: int = HEIGHT, fps: int
                 "가리고 있을 수 있음 → docs/camera-setup.md 「OpenCV 충돌」")
         cap = cv2.VideoCapture(csi_pipeline(int(value), width, height, fps, flip), cv2.CAP_GSTREAMER)
     elif kind == "usb":
+        if (width, height) == (WIDTH, HEIGHT):
+            # USB 웹캠(C270)은 720p 비압축이 3.6 fps, 640x480은 15 fps. pose 입력이 640이라 화질 손해 없음
+            width, height = 640, 480
         cap = cv2.VideoCapture(int(value), cv2.CAP_V4L2 if sys.platform.startswith("linux") else cv2.CAP_ANY)
         cap.set(cv2.CAP_PROP_FRAME_WIDTH, width)
         cap.set(cv2.CAP_PROP_FRAME_HEIGHT, height)

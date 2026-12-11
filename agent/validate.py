@@ -68,4 +68,7 @@ def check_command_call(text: str, done: list[Json], call: Json) -> str | None:
         return "사용자 명령에 없는 호출"
     if call == {"name": "notify", "arguments": {"reason": "alarm_cleared"}} and not is_clear_text(text):
         return f"경보 해제 말이 아님: {text!r}"
+    # "불 켜줘"처럼 끄라는 말이 아닌데 0.6B 모델이 "불"만 보고 led_off로 가는 일을 막음 (led_off·buzzer_off 첫 호출)
+    if not done and call["arguments"] in ({"mode": "off"}, {"pattern": "off"}) and not CLEAR_ORDER.search(text):
+        return f"끄라는 말이 아님: {text!r}"
     return None

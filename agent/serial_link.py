@@ -32,7 +32,11 @@ LIGHT_WINDOW = 5      # READ 주기 0.5초 기준 약 2.5초 평균
 
 
 def find_port() -> str:
-    ports = sorted(glob.glob("/dev/ttyACM*") + glob.glob("/dev/ttyUSB*") + glob.glob("/dev/cu.usbmodem*"))
+    # 허리 Nano 33 BLE도 USB로 꽂으면 /dev/ttyACM0을 먼저 차지한다 → Uno가 아닌 것으로 알려진 보드는 뺀다
+    from serial.tools import list_ports
+    nano = {p.device for p in list_ports.comports() if "Nano 33" in f"{p.description} {p.product}"}
+    ports = [p for p in sorted(glob.glob("/dev/ttyACM*") + glob.glob("/dev/ttyUSB*") + glob.glob("/dev/cu.usbmodem*"))
+             if p not in nano]
     if not ports:
         raise FileNotFoundError("Arduino 포트를 찾지 못함 (USB 연결, dialout 그룹 확인)")
     return ports[0]
