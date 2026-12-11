@@ -1,6 +1,6 @@
 """ble_imu_link.py — 조각 3: 허리 IMU(Nano 33 BLE) → 장면 필드 impact · imu_lying · ack · wearable_ok.
 
-보드는 15주차 ble_imu.ino 그대로(수정 없음): 50 ms마다 20 byte Notify(uint16 seq + int16 x 9).
+보드는 firmware/ble_imu/ble_imu.ino (15주차 ble_imu.ino + 끊기면 다시 광고): 50 ms마다 20 byte Notify(uint16 seq + int16 x 9).
 판정(ImuState)은 BLE와 분리해 두어, 녹화한 CSV나 가짜 패킷으로 보드 없이 테스트한다.
 
   python -m agent.ble_imu_link --addr AA:BB:CC:DD:EE:FF      # 실물: 0.5초마다 상태 출력
