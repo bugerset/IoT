@@ -236,12 +236,13 @@ class ReplayScenes:
 
 
 def run_live(agent: Agent, inputs, period: float = 0.5, ticks: int | None = None,
-             sleep: Callable[[float], None] = time.sleep, log: Callable[[str], None] = print) -> None:
+             sleep: Callable[[float], None] = time.sleep, log: Callable[[str], None] = print,
+             stop: Callable[[], bool] = lambda: False) -> None:
     """시연 루프: period마다 tick, 그 사이 들어온 명령 처리.
     inputs = [(꺼내기() -> [말], 답하기(문장)[, 상태 질문만?])]. 셋째 값이 True면 그 경로는 상태 질문만 받는다.
     장치 오류 하나로 시연이 멈추지 않게 tick·명령의 예외는 로그만 남기고 다음으로 넘어간다."""
     n = 0
-    while ticks is None or n < ticks:
+    while (ticks is None or n < ticks) and not stop():          # stop: 시연 화면의 "시연 중지"
         start = time.monotonic()
         try:
             agent.tick()
@@ -303,7 +304,7 @@ def local_ip() -> str:
             return "127.0.0.1"
 
 
-def build_live(args) -> tuple[Agent, list]:
+def build_live(args) -> tuple[Agent, list, Callable[[], bool]]:
     """--live: 있는 장치만 붙인다. 카메라·IMU·MQTT는 옵션을 빼면 없이 돈다 (Scene이 없는 장치를 끊김으로 봄)."""
     from agent.scene import Scene
     from agent.serial_link import Arduino, FakeArduino
@@ -340,19 +341,37 @@ def build_live(args) -> tuple[Agent, list]:
         link.start()
     scene = Scene(camera, imu, SafeSensors(arduino, stamp))
     agent = Agent(Client(args.url, timeout=30, tools=TOOLS), arduino, scene, notify=notify, log=stamp)
-    inputs = [(stdin_lines(), lambda r: stamp(f"[답] {r}"))]
-    if link:
-        if not link.trusted:
-            stamp(f"[mqtt] {args.mqtt_host}는 인증 없는 브로커 → 보호자 폰에서는 상태 질문만 받음. "
-                  "알림도 누구나 볼 수 있으니 시연은 로컬 mosquitto + --mqtt-user 권장")
-        inputs.append((link.asks, lambda r: (stamp(f"[답 → 보호자] {r}"), link.reply(r)), not link.trusted))
     if args.web:
         from agent.web import Dashboard
         dash = Dashboard(agent, camera)
         dash.serve(args.web_port)
-        inputs.append((dash.pull, lambda r: stamp(f"[답] {r}")))
         print(f"[web] 시연 화면 http://{local_ip()}:{args.web_port}  (같은 Wi-Fi의 노트북·폰 브라우저로)")
-    return agent, inputs
+
+    def shown(pull, who):
+        """시연 화면 명령 칸에 다른 경로(키보드·보호자 폰)의 말도 보이게."""
+        def p():
+            qs = pull()
+            for q in qs:
+                dash and dash.heard(q, who)
+            return qs
+        return p
+
+    def answered(reply):
+        def r(text):
+            reply(text)
+            dash and dash.answer(text)
+        return r
+
+    inputs = [(shown(stdin_lines(), "키보드"), answered(lambda r: stamp(f"[답] {r}")))]
+    if link:
+        if not link.trusted:
+            stamp(f"[mqtt] {args.mqtt_host}는 인증 없는 브로커 → 보호자 폰에서는 상태 질문만 받음. "
+                  "알림도 누구나 볼 수 있으니 시연은 로컬 mosquitto + --mqtt-user 권장")
+        inputs.append((shown(link.asks, "보호자 폰"), answered(lambda r: (stamp(f"[답 → 보호자] {r}"), link.reply(r))),
+                       not link.trusted))
+    if dash:
+        inputs.append((dash.pull, answered(lambda r: stamp(f"[답] {r}"))))      # 화면에서 보낸 말은 POST 때 이미 보임
+    return agent, inputs, (dash.stopped.is_set if dash else lambda: False)
 
 
 CONFIG = Path(__file__).resolve().parent.parent / "fallcare.json"
@@ -394,17 +413,19 @@ def main() -> None:
     args = ap.parse_args()
 
     if args.live:
-        agent, inputs = build_live(args)
-        print("[live] 시작 (Ctrl+C 종료). 명령은 키보드·시연 화면·보호자 폰에서")
+        agent, inputs, stop = build_live(args)
+        print("[live] 시작 (Ctrl+C 또는 시연 화면의 '시연 중지'로 종료). 명령은 키보드·시연 화면·보호자 폰에서")
         try:
-            run_live(agent, inputs, args.period, log=agent.log)
+            run_live(agent, inputs, args.period, log=agent.log, stop=stop)
         except KeyboardInterrupt:
-            # 종료 때 LED·부저 끄기. 하나가 실패해도 다른 하나는 끄도록 따로 try
-            for off in (lambda: agent.arduino.set_led("off"), lambda: agent.arduino.sound_buzzer("off")):
-                try:
-                    off()
-                except Exception as e:
-                    print(f"[오류] 종료 정리: {type(e).__name__}: {e}")
+            pass
+        # 종료 때 LED·부저 끄기. 하나가 실패해도 다른 하나는 끄도록 따로 try
+        for off in (lambda: agent.arduino.set_led("off"), lambda: agent.arduino.sound_buzzer("off")):
+            try:
+                off()
+            except Exception as e:
+                print(f"[오류] 종료 정리: {type(e).__name__}: {e}")
+        print("[live] 종료")
         return
 
     from agent.serial_link import Arduino, FakeArduino
