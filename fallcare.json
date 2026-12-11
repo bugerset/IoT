@@ -3,5 +3,6 @@
   "team": "fallcare-1279",
   "mqtt_host": "broker.hivemq.com",
   "camera": "models/yolo11n-pose_fp16.engine",
-  "web": true
+  "web": true,
+  "dark_below": 60
 }
