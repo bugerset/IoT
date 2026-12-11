@@ -340,18 +340,36 @@ def build_live(args) -> tuple[Agent, list]:
         link.start()
     scene = Scene(camera, imu, SafeSensors(arduino, stamp))
     agent = Agent(Client(args.url, timeout=30, tools=TOOLS), arduino, scene, notify=notify, log=stamp)
-    inputs = [(stdin_lines(), lambda r: stamp(f"[답] {r}"))]
-    if link:
-        if not link.trusted:
-            stamp(f"[mqtt] {args.mqtt_host}는 인증 없는 브로커 → 보호자 폰에서는 상태 질문만 받음. "
-                  "알림도 누구나 볼 수 있으니 시연은 로컬 mosquitto + --mqtt-user 권장")
-        inputs.append((link.asks, lambda r: (stamp(f"[답 → 보호자] {r}"), link.reply(r)), not link.trusted))
     if args.web:
         from agent.web import Dashboard
         dash = Dashboard(agent, camera)
         dash.serve(args.web_port)
-        inputs.append((dash.pull, lambda r: stamp(f"[답] {r}")))
         print(f"[web] 시연 화면 http://{local_ip()}:{args.web_port}  (같은 Wi-Fi의 노트북·폰 브라우저로)")
+
+    def shown(pull, who):
+        """시연 화면 명령 칸에 다른 경로(키보드·보호자 폰)의 말도 보이게."""
+        def p():
+            qs = pull()
+            for q in qs:
+                dash and dash.heard(q, who)
+            return qs
+        return p
+
+    def answered(reply):
+        def r(text):
+            reply(text)
+            dash and dash.answer(text)
+        return r
+
+    inputs = [(shown(stdin_lines(), "키보드"), answered(lambda r: stamp(f"[답] {r}")))]
+    if link:
+        if not link.trusted:
+            stamp(f"[mqtt] {args.mqtt_host}는 인증 없는 브로커 → 보호자 폰에서는 상태 질문만 받음. "
+                  "알림도 누구나 볼 수 있으니 시연은 로컬 mosquitto + --mqtt-user 권장")
+        inputs.append((shown(link.asks, "보호자 폰"), answered(lambda r: (stamp(f"[답 → 보호자] {r}"), link.reply(r))),
+                       not link.trusted))
+    if dash:
+        inputs.append((dash.pull, answered(lambda r: stamp(f"[답] {r}"))))      # 화면에서 보낸 말은 POST 때 이미 보임
     return agent, inputs
 
 
