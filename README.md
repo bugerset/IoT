@@ -6,14 +6,42 @@ Jetson Orin Nano 한 대에서 CSI 카메라와 허리 IMU로 어르신의 낙�
 
 ## 1. 시스템 구성
 
-- [ ] Jetson 모델 / JetPack 버전: Jetson Orin Nano 8GB / JetPack 6.x 기준 (Ubuntu 22.04, Python 3.10 이상 필요). 정확한 버전은 조각 0에서 작성
-- [ ] LLM 오케스트레이터와 전문가 모델(딥러닝) 역할 (조각 15에서 작성)
-- [ ] LLM에 제공하는 함수(도구) 목록 (`tools/schema.json`)
+- [x] Jetson 모델 / JetPack 버전: Jetson Orin Nano 8GB, L4T R36.4.3(JetPack 6.2), Ubuntu 22.04, Python 3.10.12, CUDA 12.6, TensorRT 10.3, OpenCV 4.5.4(GStreamer). 전원 모드 `MAXN_SUPER` (12/11 실측 기기)
+- [x] LLM 오케스트레이터와 전문가 모델(딥러닝) 역할
+
+  ```
+  카메라 ─▶ [전문가 모델] yolo11n-pose TensorRT FP16 ─▶ 관절 17개 → 자세·넘어짐 규칙(vision/detector.py) ─┐
+  허리 IMU(Nano 33 BLE) ─▶ 충격·누움·흔들어 응답(agent/ble_imu_link.py) ──────────────────────────────┤
+  Arduino 조도·소리 ─▶ 어두움·큰 소리(agent/serial_link.py) ────────────────────────────────────────────┤
+                                                                       장면 결합(agent/scene.py) ◀──┘
+                                                                              │ get_scene
+                                       [LLM 오케스트레이터] 튜닝 Qwen3 0.6B (llama.cpp, Jetson 온디바이스)
+                                              │ notify · set_led · sound_buzzer (실행 전 검사 agent/validate.py)
+                                              ▼
+                                  LED·부저(Arduino) · 보호자 폰(MQTT) · 시연 화면(:8000)
+  ```
+  - 전문가 모델(pose)은 사람·관절을 찾고, 규칙이 자세(standing·sitting·lying)와 넘어짐(fell)을 정해 `get_scene`의 `posture`·`action`·`lying_s`로 LLM에 넘깁니다 (필수 요구 R2).
+  - LLM은 장면을 읽고 경보 규칙(`docs/alarm-policy.md`)에 맞는 함수를 순서대로 부르고, 보호자에게 보낼 보고 문장을 씁니다. 보호자 명령("경보 꺼줘", "지금 어때?")도 함수 호출로 처리합니다.
+  - 안전장치: 이벤트 호출은 정책 정답의 앞부분만 실행하고, LLM이 멈추거나 서버가 죽으면 남은 호출을 코드가 정책대로 실행합니다. 그래서 경보 동작은 항상 정책과 같고, LLM은 판단 설명과 문장을 맡습니다.
+- [x] LLM에 제공하는 함수(도구) 목록 (`tools/schema.json`)
   - `get_scene`: 지금 장면(사람 수, 동작, 자세, 누운 단계, 낙상 상태, 밝기, 소리, 허리 센서의 충격·누움·연결, 흔들어 응답)을 읽습니다.
   - `notify`: 휴대폰으로 알림을 보냅니다. 알림 수준과 문장은 사유에 따라 장치가 정합니다.
   - `set_led`: LED 모드를 바꿉니다 (`off`, `on`, `blink_slow`, `blink_fast`).
   - `sound_buzzer`: 부저를 울립니다 (`off`, `short`, `siren`).
-- [ ] 센서·액추에이터 목록(CSI 카메라, 허리 IMU(Nano 33 BLE, BLE), 조도·소리 센서, LED, 능동 부저)과 핀 연결표 (조각 2·3에서 작성)
+- [x] 센서·액추에이터 목록과 핀 연결표 (배선도 `docs/wiring-uno.svg`)
+
+  | 장치 | 종류 | 연결 | 펌웨어·코드 |
+  |---|---|---|---|
+  | 카메라 | 센서 | CSI(`--source csi`) 또는 USB 웹캠(`--source usb`, 12/11 실측은 Logitech C270 640×480) | `vision/camera.py` |
+  | 허리 IMU (Arduino Nano 33 BLE, BMI270) | 센서 | BLE, 이름 `N33-1279`, IMU Notify 20 byte(20 Hz), 보조배터리로 허리 벨트에 | `firmware/ble_imu/ble_imu.ino`, `agent/ble_imu_link.py` |
+  | 조도 센서 (CdS 분압) | 센서 | Uno A0 | `firmware/home/home.ino` |
+  | 소리 센서 (SZH-EK033, DO) | 센서 | Uno D2, 5V | 〃 |
+  | LED | 액추에이터 | Uno D7 → 220 Ω → LED → GND | 〃 |
+  | 능동 부저 (SZH-SDBJ-006, Low 트리거) | 액추에이터 | Uno D8 | 〃 |
+  | Arduino Uno | 제어 보드 | Jetson USB(Serial 9600), 명령 `LED …`·`BUZZ …`·`READ` | `agent/serial_link.py` |
+
+  - 어두움 기준은 장소마다 다릅니다. `python3 -m agent.serial_link --watch`로 밝을 때와 센서를 가렸을 때 값을 보고 그 사이로 `fallcare.json`의 `dark_below`(또는 `--dark-below`)를 정합니다. 12/11 시연 장소는 밝을 때 약 115, 가렸을 때 약 28이라 60입니다.
+  - 소리 센서는 모듈의 가변저항으로 감도를 맞춥니다. 조용할 때 `loud`가 계속 1이면 감도를 낮춥니다.
 
 ## 2. 디렉터리 구조
 
@@ -38,12 +66,15 @@ Jetson Orin Nano 한 대에서 CSI 카메라와 허리 IMU로 어르신의 낙�
   sudo nvpmodel -m 0 && sudo jetson_clocks
   scripts/build_engines.sh        # ONNX 내보내기 → INT8 캘리브레이션 프레임 촬영 → FP32/FP16/INT8 엔진
   ```
+  - 카메라 없이 녹화 영상으로 캘리브레이션: `python3 scripts/calib_from_clips.py "clips/takes/*.mp4" calib_frames` 뒤 `build_engines.sh` (12/11 실측 방법)
+  - venv에 CUDA 13용 torch가 깔려 엔진 실행이 `cudaErrorInsufficientDriver`로 실패하면 `docs/camera-setup.md` 1절의 `~/pylib_cu126` 우회
+  - 12/11 Jetson 결과: FP32 26.0 ms, **FP16 14.4 ms(69.6 FPS, 시연 사용)**, INT8 18.7 ms (`docs/results.md`)
 
 ## 4. LLM Fine-tuning (Colab)
 
-- [ ] 노트북 경로 및 "Open in Colab" 링크
+- [x] 노트북 경로 및 "Open in Colab" 링크
   - 노트북: `notebooks/finetune_colab.ipynb` (Colab에서 `파일 → 노트 업로드`로 엽니다)
-  - "Open in Colab" 링크: 작성 예정
+  - [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/bugerset/IoT/blob/dev/notebooks/finetune_colab.ipynb) (비공개 저장소라 Colab에서 GitHub 로그인·저장소 접근 허용이 필요합니다. 안 되면 업로드로 엽니다)
 - [x] 데이터셋 위치·형식
   - 학습 `dataset/llm/train.jsonl`(1500행), 평가 `dataset/llm/eval_set.jsonl`(72문항). 형식은 `dataset/llm/README.md`
 - [x] 실행 순서, GGUF 파일 다운로드·Jetson 전송 방법 (Colab에서는 아직 실행하지 않았고, 학습 시간은 측정 전입니다)
@@ -106,15 +137,35 @@ Jetson Orin Nano 한 대에서 CSI 카메라와 허리 IMU로 어르신의 낙�
   - 허리 IMU: `python3 -m agent.ble_imu_link --name N33-1279`
   - 카메라·낙상 감지: `python3 -m vision.detector --model models/yolo11n-pose_fp16.engine --source csi --web`
   - MQTT: `python3 -m agent.mqtt_link --team fallcare-1279 --host broker.hivemq.com --test`
+- [x] 시연 재시작 스크립트: `scripts/run_demo.sh` (켜져 있는 시연을 끄고, 남은 BLE 연결을 끊고, 새로 켠 뒤 로그를 `~/demo_live.log`에). 옵션은 `agent.main`에 그대로 넘깁니다. 시연 화면을 연 브라우저는 재시작 뒤 새로고침합니다.
 
 ## 7. 검증 방법
 
-- [ ] 테스트 시나리오: 입력(센서 조건/명령) -> 전문가 모델 결과 -> 기대 함수 호출 -> 기대 동작 (조각 12에서 작성)
+- [x] 테스트 시나리오: 입력(센서 조건/명령) -> 전문가 모델 결과 -> 기대 함수 호출 -> 기대 동작 (발표 시연 순서)
+
+  | # | 입력 | 전문가 모델·센서 결과 | 기대 함수 호출 (정책 규칙) | 기대 동작 |
+  |---|---|---|---|---|
+  | 1 | 불을 끄고 걷기 | 어두움, 자세 standing | `set_led(on)` (`night_walk`) | 무드등 켜짐. 다시 밝아지면 코드가 끔 |
+  | 2 | 카메라 앞에서 넘어짐 | fell=true → lying 3초 | `notify(fall_check)`, `set_led(on)`, `sound_buzzer(short)` (`fall_check`) | 3초 뒤 짧은 부저 + 불, 폰 warning |
+  | 3 | 누운 채 허리 보드를 두 번 세게 흔듦 | IMU ack=true | `notify(fall_acked)`, `set_led(on)`, `sound_buzzer(off)` (`fall_acked`) | 부저 꺼짐, 보호자에게 "괜찮다고 응답" |
+  | 4 | 카메라 밖에서 넘어지고 10초 무응답 | IMU 충격+누움, people 0, lying 10초 | `notify(fall_unresponsive)`, `set_led(blink_fast)`, `sound_buzzer(siren)` (`fall_unresponsive`) | 사이렌 + 빠른 깜빡임 + 폰 emergency |
+  | 5 | 보호자 폰 "경보 꺼줘", "지금 어때?" | 명령 | `notify(alarm_cleared)`, `set_led(off)`, `sound_buzzer(off)` / `get_scene` | 전부 꺼짐 / 상태 답 |
+
+  - 1~4는 Wi-Fi를 끈 상태(R1 네트워크 차단)에서, 5는 MQTT 때문에 Wi-Fi를 다시 연결합니다. 폰에서 "경보 꺼줘"는 로컬 mosquitto(계정 있음)일 때만 받습니다. 공개 브로커에서는 상태 질문만 받습니다.
+  - 장비 없이 같은 흐름 확인: `python3 -m pytest -q` (`tests/test_agent.py`의 실행 모드 루프 테스트가 넘어짐 → 사이렌 → 원격 해제를 가짜 장치로 돌립니다)
 - [ ] 튜닝 전후 비교, FP32/FP16/INT8 정밀도별 추론 지연시간 측정 스크립트 실행법과 기대 결과 (조각 5·11에서 작성)
-  - pose 정밀도별 측정: `python3 -m vision.bench_pose models/yolo11n-pose_{fp32,fp16,int8}.engine --frames <영상> --clips "clips/*.mp4"` (`docs/camera-setup.md` §6). Jetson 측정 전
+  - pose 정밀도별 측정: `python3 -m vision.bench_pose models/yolo11n-pose_{fp32,fp16,int8}.engine --frames <영상> --clips "clips/*.mp4"` (`docs/camera-setup.md` §6). 12/11 결과는 `docs/results.md`: 합계 FP32 26.0 / FP16 14.4 / INT8 18.7 ms, 마지막 자세 24/24, 넘어짐 판정은 문턱값 조정 전(FP16 넘어짐 3/6, 천천히 눕기 3/6)
+  - 튜닝 전후 함수 호출 정확도: `python3 -m llm.fc_eval` → Qwen3 0.6B 26.4% → 93.1%, FunctionGemma 27.8% → 62.5% (Colab, `docs/results.md`)
   - 낙상 규칙 채점: `python3 -m vision.detector --eval "dataset/falls/*.csv"` (§5)
   - 전체 루프 지연(조각 14): `sudo nvpmodel -m 0 && sudo jetson_clocks`, `scripts/start_server.sh` 뒤 `python3 scripts/measure_loop.py` → 규칙별 "시작 → 부저 ACK"·LLM·Serial 평균/p95, BLE 간격·손실, RAM·전력(tegrastats), Wi-Fi 상태. 넘어짐 → 확인 부저 = 카메라 감지(`bench_pose`) + 정책 대기 3초 + fall_check 처리 시간. Jetson 측정 전
 
 ## 8. 팀원 및 역할
 
-- [ ] 팀원별 담당 역할과 기여도 (조각 16에서 작성)
+- [ ] 팀원별 담당 역할과 기여도 (조각 16에서 작성, 기여도 %는 팀 합의 후)
+
+  | 담당 | 이름 | 맡은 조각 | 기여도 |
+  |---|---|---|---|
+  | A Arduino·BLE | (기입) | 2, 3 | |
+  | B 카메라·pose | 정태경 | 4, 5, 6 (PR #33, #42), 시연 연습 수정(흔들기 응답, 무드등 끄기) | |
+  | C LLM | (기입) | 8, 9, 10, 11 | |
+  | D 통합·문서 | (기입) | 7, 12, 13, 14, 15 | |
