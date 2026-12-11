@@ -24,6 +24,13 @@ def test_state_and_command_roundtrip():
         assert s["alerts"][0]["text"] == "쓰러짐 · 확인 중"
         urllib.request.urlopen(urllib.request.Request(base + "/command", data="경보 꺼줘".encode(), method="POST"))
         assert dash.pull() == ["경보 꺼줘"] and dash.pull() == []
+        # 화면의 "시연 중지" → run_live 가 다음 tick 전에 멈춤
+        import agent.main as m
+        assert not dash.stopped.is_set()
+        urllib.request.urlopen(urllib.request.Request(base + "/stop", data=b"", method="POST"))
+        ticks = []
+        m.run_live(agent, [], ticks=5, sleep=lambda s: ticks.append(s), stop=dash.stopped.is_set)
+        assert dash.stopped.is_set() and ticks == []
     finally:
         srv.shutdown()
 

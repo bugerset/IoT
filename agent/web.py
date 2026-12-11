@@ -82,6 +82,7 @@ class Dashboard:
         self.alerts: deque[dict] = deque(maxlen=50)
         self.chat: deque[dict] = deque(maxlen=40)    # 명령 칸: 보낸 말과 답을 짝지어 보여 줌
         self.cmds: queue.Queue[str] = queue.Queue()
+        self.stopped = threading.Event()             # 화면의 "시연 중지" → main 의 run_live 가 멈춤
 
     # ---- 에이전트 쪽에서 부름 ----
     def log(self, line: str) -> None:
@@ -146,6 +147,9 @@ class Dashboard:
                     self._send(404, b"not found", "text/plain")
 
             def do_POST(self):
+                if self.path == "/stop":
+                    dash.stopped.set()
+                    return self._send(204, b"", "text/plain")
                 if self.path != "/command":
                     return self._send(404, b"not found", "text/plain")
                 n = int(self.headers.get("Content-Length") or 0)
@@ -184,11 +188,12 @@ PAGE = """<!doctype html><html lang="ko"><head><meta charset="utf-8">
  --normal:#3b4450;--info:#0b6bcb;--warn:#c76a00;--emer:#d1242f;--ok:#1a7f37}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);
  font:16px/1.45 "Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif}
-header{display:flex;align-items:center;gap:14px;padding:12px 24px;background:#fff;border-bottom:1px solid var(--line)}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:12px 24px;background:#fff;border-bottom:1px solid var(--line)}
 header h1{font-size:19px;margin:0;font-weight:800;white-space:nowrap}
 .pill{white-space:nowrap;font-size:13px;padding:3px 10px;border-radius:99px;background:var(--soft);color:var(--mut);border:1px solid var(--line)}
 .pill.ok::before{content:"●";color:var(--ok);margin-right:5px}.pill.bad{color:var(--emer);border-color:#f3c1c4;background:#fff0f1}
-.pill.bad::before{content:"●";margin-right:5px}.clock{margin-left:auto;color:var(--mut);font-variant-numeric:tabular-nums;font-size:15px}
+.pill.bad::before{content:"●";margin-right:5px}#stop{background:#fff;border:1px solid var(--line);color:var(--mut);font-weight:600;padding:6px 12px}
+.clock{margin-left:auto;color:var(--mut);font-variant-numeric:tabular-nums;font-size:15px}
 main{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px;padding:16px 24px}
 .card{background:var(--card);border-radius:14px;padding:16px 18px;box-shadow:0 1px 2px #0001}
 .card h2{font-size:14px;color:var(--mut);font-weight:700;margin:0 0 10px}
@@ -236,7 +241,7 @@ form button{background:#1f2328;color:#fff}.col{display:flex;flex-direction:colum
 @media(max-width:1000px){main{grid-template-columns:1fr}.groups{grid-template-columns:1fr}}
 </style></head><body>
 <header><h1>1인 가구 어르신 낙상 돌봄</h1><span class="pill" id="p-cam">카메라</span><span class="pill" id="p-imu">허리 센서</span>
- <span class="pill ok">현관 Arduino</span><span class="clock" id="clock"></span></header>
+ <span class="pill ok">현관 Arduino</span><span class="clock" id="clock"></span><button id="stop">시연 중지</button></header>
 <main>
  <section id="hero"><div class="hrow"><div id="title">-</div><div id="desc"></div><div id="timer"></div></div>
   <div class="steps"><div class="step" id="s0"><b>평소</b>이상 없음</div><div class="step" id="s1"><b>쓰러짐 감지</b>카메라·허리 충격</div>
@@ -319,12 +324,15 @@ function chat(ch){
 }
 async function tick(){
  $("clock").textContent=new Date().toLocaleTimeString("ko-KR");
- let s;try{s=await (await fetch("/state")).json()}catch(e){$("desc").textContent="에이전트 연결 끊김";return}
+ let s;try{s=await (await fetch("/state")).json()}catch(e){$("desc").textContent=stopped?"시연을 멈췄습니다 (LED·부저 끔). 다시 하려면 Jetson에서 다시 실행":"에이전트 연결 끊김";return}
  if(s.camera&&!camShown){$("cam").innerHTML='<img src="/video">';camShown=true}
  hero(s);sensors(s);alerts(s);timeline(s);chat(s.chat||[]);
 }
 async function send(q){if(!q)return;await fetch("/command",{method:"POST",body:q});tick()}
 $("f").onsubmit=e=>{e.preventDefault();send($("q").value.trim());$("q").value=""};
 document.querySelectorAll("[data-q]").forEach(b=>b.onclick=()=>send(b.dataset.q));
+let stopped=false;
+$("stop").onclick=async()=>{if(!confirm("시연을 멈출까요? LED·부저를 끄고 프로그램이 끝납니다."))return;
+ stopped=true;await fetch("/stop",{method:"POST"}).catch(()=>{});$("title").textContent="시연 중지";$("stop").disabled=true};
 setInterval(tick,500);tick();
 </script></body></html>"""
