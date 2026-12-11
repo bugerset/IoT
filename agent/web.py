@@ -324,7 +324,7 @@ function chat(ch){
 }
 async function tick(){
  $("clock").textContent=new Date().toLocaleTimeString("ko-KR");
- let s;try{s=await (await fetch("/state")).json()}catch(e){$("desc").textContent=stopped?"시연을 멈췄습니다 (LED·부저 끔). 다시 하려면 Jetson에서 다시 실행":"에이전트 연결 끊김";return}
+ let s;try{s=await (await fetch("/state")).json()}catch(e){if(stopped)$("title").textContent="시연 중지";$("desc").textContent=stopped?"시연을 멈췄습니다 (LED·부저 끔). 다시 하려면 Jetson에서 다시 실행":"에이전트 연결 끊김";return}
  if(s.camera&&!camShown){$("cam").innerHTML='<img src="/video">';camShown=true}
  hero(s);sensors(s);alerts(s);timeline(s);chat(s.chat||[]);
 }
@@ -332,7 +332,11 @@ async function send(q){if(!q)return;await fetch("/command",{method:"POST",body:q
 $("f").onsubmit=e=>{e.preventDefault();send($("q").value.trim());$("q").value=""};
 document.querySelectorAll("[data-q]").forEach(b=>b.onclick=()=>send(b.dataset.q));
 let stopped=false;
-$("stop").onclick=async()=>{if(!confirm("시연을 멈출까요? LED·부저를 끄고 프로그램이 끝납니다."))return;
- stopped=true;await fetch("/stop",{method:"POST"}).catch(()=>{});$("title").textContent="시연 중지";$("stop").disabled=true};
+// 확인 창(confirm)은 브라우저·앱 안 창에서 막힐 수 있어 두 번 누르기로 확인
+let armed=0;
+$("stop").onclick=async()=>{const b=$("stop");
+ if(Date.now()-armed>3000){armed=Date.now();b.textContent="한 번 더 누르면 중지";b.style.color="var(--emer)";
+  setTimeout(()=>{if(!stopped){b.textContent="시연 중지";b.style.color=""}},3000);return}
+ stopped=true;b.disabled=true;b.textContent="중지함";await fetch("/stop",{method:"POST"}).catch(()=>{});$("title").textContent="시연 중지"};
 setInterval(tick,500);tick();
 </script></body></html>"""
