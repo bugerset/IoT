@@ -307,3 +307,39 @@ def test_read_failure_does_not_stop_fall_detection():
     ard, alerts = FlakyArduino(fail={"READ"}, failures=None), []
     fall_scenario(ard, alerts)
     assert "fall_check" in alerts                    # READ가 계속 실패해도 카메라 낙상 감지는 유지
+
+
+# ---------- 밝아지면 무드등 끔 (12/11) ----------
+
+def test_mood_light_turns_off_when_bright():
+    dark, bright = scene("night_walk"), scene("normal", is_dark=False, light=800)
+    agent, ard = make(FakeLLM(), dark, dark, bright)
+    agent.tick()
+    assert ard.led == "ON"
+    agent.tick()                                   # 아직 어두움 → 그대로
+    assert ard.led == "ON"
+    agent.tick()                                   # 밝아짐 → 끔
+    assert ard.led == "OFF"
+
+
+def test_dark_noise_light_also_turns_off_when_bright():
+    agent, ard = make(FakeLLM(), scene("dark_noise"), scene("normal", is_dark=False, light=800))
+    agent.tick()
+    agent.tick()
+    assert ard.led == "OFF"
+
+
+def test_fall_light_is_not_turned_off_by_brightness():
+    bright_fall = scene("fall_check", is_dark=False, light=800)
+    agent, ard = make(FakeLLM(), bright_fall, bright_fall)
+    agent.tick()
+    agent.tick()
+    assert ard.led == "ON"                         # 낙상 확인 중의 불은 밝아도 유지
+
+
+def test_mood_light_kept_while_alarm_latched():
+    agent, ard = make(FakeLLM(), scene("night_walk"), scene("normal", is_dark=False, light=800))
+    agent.tick()
+    agent.latched, agent.want_buzz = "emergency", "siren"   # 사이렌이 아직 울리는 중
+    agent.tick()
+    assert ard.led == "ON"

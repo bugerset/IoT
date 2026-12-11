@@ -37,6 +37,7 @@ LEVELS = ["none", *NOTIFY_LEVELS]
 LATCH_LEVELS = ("warning", "emergency")
 RECHECK_S = 60
 MAX_STEPS = 4         # notify·set_led·sound_buzzer + 보고 한 번
+LIGHT_RULES = ("night_walk", "dark_noise")   # 어두워서 무드등을 켜는 규칙 → 밝아지면 코드가 끈다
 # LLM이 죽었을 때만 쓰는 대체 경로: 정책 예시 문장과 (띄어쓰기·문장부호 빼고) 똑같은 말만 실행
 _key = lambda s: "".join(ch for ch in s if ch.isalnum())
 EXACT_COMMANDS = {_key(ex): c for c in POLICY["commands"] for ex in c["examples"]}
@@ -56,6 +57,7 @@ class Agent:
         self.want_led, self.want_buzz = "off", "off"
         self.last_rule: str | None = None
         self.acked_at: float | None = None
+        self.led_by_dark = False      # 지금 켜진 LED가 어두워서 켠 무드등인지 (낙상·명령이 켠 불은 자동으로 안 끔)
 
     # ---- 실행 ----
     def execute(self, call: dict) -> dict:
@@ -67,6 +69,7 @@ class Agent:
             self.notify(args["reason"], POLICY["notify_levels"][args["reason"]])
         elif name == "set_led":
             self.want_led = args["mode"]
+            self.led_by_dark = False      # 다른 이유로 LED를 바꿨음. 무드등 규칙이면 tick이 다시 표시
             self._send_led()
         elif name == "sound_buzzer":
             self.want_buzz = args["pattern"]
@@ -158,12 +161,20 @@ class Agent:
             # 사이렌을 켜려던 중이면(want) 아직 안 울렸어도 latch를 풀지 않음
             if self.latched != "none" and self.want_buzz != "siren":
                 self.latched = "none"
+        # 밝아지면 무드등 끔: 정책에는 '불 켜기' 규칙만 있고 끄는 규칙이 없어 밝은데도 켜져 있었음 (12/11 시연 연습).
+        # 어두워서 켠 불만, 낙상이 아니고 걸린 경보가 없을 때만 끈다 (낙상 뒤 켠 불·명령으로 켠 불은 그대로)
+        if (self.led_by_dark and self.want_led == "on" and not scene["is_dark"]
+                and scene["fall_state"] == "none" and self.latched == "none"):
+            self.log("밝아짐 → 무드등 끔")
+            self.execute({"name": "set_led", "arguments": {"mode": "off"}})
         if rule["id"] == self.last_rule:
             return None
         self.last_rule = rule["id"]
         if not self._should_call(rule):
             return None
         text = self.handle_event(scene)
+        if rule["id"] in LIGHT_RULES and self.want_led == "on":
+            self.led_by_dark = True
         level = rule_level(rule, POLICY)
         if rule["id"] in ("fall_acked", "fall_recovered"):
             # fall_recovered: 사이렌이 남아 있어도 이번 낙상은 끝남 → 다시 쓰러지면 확인 단계부터 새로 알림
@@ -309,6 +320,8 @@ def build_live(args) -> tuple[Agent, list, Callable[[], bool]]:
     from agent.scene import Scene
     from agent.serial_link import Arduino, FakeArduino
     arduino = FakeArduino() if args.fake_arduino else Arduino(args.port)
+    if getattr(args, "dark_below", None) is not None:
+        arduino.light.dark_below = args.dark_below
     camera = imu = link = None
     if args.camera and not Path(args.camera).exists():
         print(f"[camera] {args.camera} 없음 → 카메라 없이 (엔진은 scripts/build_engines.sh)")
@@ -396,6 +409,8 @@ def main() -> None:
     ap.add_argument("--period", type=float, default=0.5)
     ap.add_argument("--fake-arduino", action="store_true")
     ap.add_argument("--port")
+    ap.add_argument("--dark-below", type=int, help="어두움 기준 조도값(이보다 낮으면 어두움). 빼면 정책값. "
+                    "시연 장소에서 python -m agent.serial_link --watch 로 밝을 때·가렸을 때 값을 보고 그 사이로")
     ap.add_argument("--live", action="store_true", help="시연: 실제 장치로 계속 돈다")
     ap.add_argument("--camera", help="pose 모델 (.engine/.onnx/.pt). 빼면 카메라 없이")
     ap.add_argument("--source", default="csi")
@@ -430,6 +445,8 @@ def main() -> None:
 
     from agent.serial_link import Arduino, FakeArduino
     arduino = FakeArduino() if args.fake_arduino else Arduino(args.port)
+    if getattr(args, "dark_below", None) is not None:
+        arduino.light.dark_below = args.dark_below
     if args.scenes:
         scenes = ReplayScenes(args.scenes)
     else:                                   # --say 만: 카메라·IMU 없이 Arduino 값으로 장면 (상태 질문이 죽지 않게)

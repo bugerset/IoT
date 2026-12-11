@@ -263,3 +263,36 @@ def test_reconnect_does_not_recalibrate():
     link.secs(LIE, 3.0)
     assert angle_deg(link.state.upright, STAND) == pytest.approx(0, abs=1)
     assert link.state.snapshot(link.t - DT)["imu_lying"] is True
+
+
+def violent_shake(f, times=2):
+    """누운 채 보드를 세게 흔든다: 가속도 3 g 안팎, 기울기도 선 자세 쪽까지 흔들림 (12/11 Jetson 실측 상황)."""
+    for _ in range(times):
+        f.push((0.0, -2.8, 1.0), gyro=(320.0, 0.0, 0.0))   # 약 3 g, 기준에서 20° (선 자세 쪽)
+        f.push((2.0, 1.0, 2.2), gyro=(0.0, 350.0, 0.0))    # 약 3.1 g
+        f.push((0.0, -2.8, 1.0), gyro=(300.0, 0.0, 0.0))
+        f.secs(LIE, 0.3)
+    return f.push(LIE)
+
+
+def test_violent_shake_while_lying_is_ack_not_new_fall(f):
+    """흔들기의 큰 가속도가 새 충격으로 잡혀 흔들기 횟수가 0이 되고, 기울기가 풀려 '일어남'이 되던 문제."""
+    f.secs(STAND, 1)
+    f.push((0.0, -2.0, 2.5), gyro=(400.0, 0.0, 0.0))     # 넘어짐
+    f.secs(LIE, m.IMPACT_HOLD_S + 1)                      # 확인 단계(3초)를 넘겨 누워 있음
+    f.s.request_ack(f.t)                                  # 에이전트의 확인 부저
+    snap = violent_shake(f)
+    assert snap["ack"]
+    assert snap["imu_lying"]                              # 흔드는 동안 일어난 것으로 보지 않음
+
+
+def test_lying_released_after_shaking_stops(f):
+    f.secs(LIE, 3)
+    violent_shake(f, 1)
+    assert f.secs(STAND, m.SHAKE_HOLD_S / 2)["imu_lying"]          # 흔든 직후는 아직 누움 유지
+    assert not f.secs(STAND, m.SHAKE_HOLD_S)["imu_lying"]          # 그 뒤 실제로 일어나면 풀림
+
+
+def test_fall_from_standing_with_rotation_is_still_impact(f):
+    f.secs(STAND, 1)
+    assert f.push((0.0, -2.0, 2.5), gyro=(400.0, 0.0, 0.0))["impact"]
