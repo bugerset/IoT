@@ -1,6 +1,7 @@
 """web.py — 시연 화면: python -m agent.main --live --web → 브라우저로 http://<jetson>:8000
 
-한 화면에 카메라(관절 표시), 지금 규칙·경보 단계, 센서 값, LED·부저, 보호자 알림, 로그, 명령 입력.
+한 화면에 맨 위 상태 띠(경보 단계 색·다음 단계까지 남은 시간), 카메라(관절 표시), 센서 3묶음,
+보호자 알림, 사건 기록, 명령 대화. 평소 값은 회색, 이상한 값만 색 (ISA-101 고성능 HMI 방식).
 표준 라이브러리 http.server 만 쓴다 (설치 없음). 카메라 영상은 detector.annotated() 를 MJPEG 로.
 에이전트 루프는 그대로 한 스레드에서 돌고, 웹은 읽기 + 명령 큐에 넣기만 한다.
 """
@@ -116,6 +117,7 @@ class Dashboard:
             "level": rule_level(rule, POLICY) if rule else "none",
             "latched": a.latched, "led": a.led, "buzz": a.buzz,
             "camera": self.camera is not None,
+            "short_s": POLICY["scene_thresholds"]["lying_short_s"], "long_s": POLICY["scene_thresholds"]["lying_long_s"],
             "alerts": list(self.alerts)[::-1], "logs": list(self.logs)[-60:], "chat": list(self.chat),
         }
 
@@ -178,100 +180,148 @@ class Dashboard:
 PAGE = """<!doctype html><html lang="ko"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>낙상 돌봄</title>
 <style>
-:root{--bg:#0f1419;--card:#1a2129;--line:#2b3540;--fg:#e6edf3;--mut:#8b98a5;
- --none:#2f3b47;--info:#1f6feb;--warning:#d29922;--emergency:#da3633;--ok:#2ea043}
+:root{--bg:#e8ebef;--card:#fff;--line:#d5dbe1;--fg:#1f2328;--mut:#6b7580;--soft:#f4f6f8;
+ --normal:#3b4450;--info:#0b6bcb;--warn:#c76a00;--emer:#d1242f;--ok:#1a7f37}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);
- font:15px/1.45 "Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif}
-header{display:flex;align-items:center;gap:12px;padding:14px 22px;border-bottom:1px solid var(--line)}
-header h1{font-size:19px;margin:0}header .clock{margin-left:auto;color:var(--mut);font-variant-numeric:tabular-nums}
-main{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:16px;padding:16px 22px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
-.card h2{font-size:13px;color:var(--mut);font-weight:600;margin:0 0 10px;letter-spacing:.02em}
-#cam{width:100%;aspect-ratio:16/9;background:#000;border-radius:8px;display:flex;align-items:center;
- justify-content:center;color:var(--mut);overflow:hidden}#cam img{width:100%;height:100%;object-fit:contain}
-#status{border-radius:12px;padding:18px 20px;color:#fff;transition:background .3s}
-#status .big{font-size:30px;font-weight:800}#status .sub{opacity:.85;margin-top:4px}
-#status.emergency{animation:blink 1s infinite}@keyframes blink{50%{filter:brightness(1.35)}}
-.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.tile{background:#11171d;border:1px solid var(--line);border-radius:8px;padding:8px 10px}
-.tile .k{font-size:12px;color:var(--mut)}.tile .v{font-size:17px;font-weight:700;margin-top:2px}
-.on{color:#ffd33d}.bad{color:#ff7b72}.good{color:#56d364}
-.dev{display:flex;gap:10px}.dev .tile{flex:1;text-align:center}.dev .v{font-size:20px}
-ul{list-style:none;margin:0;padding:0;max-height:210px;overflow:auto}
-li{padding:6px 0;border-bottom:1px solid var(--line);display:flex;gap:8px;align-items:baseline}
-.tag{font-size:11px;padding:1px 7px;border-radius:99px;color:#fff;white-space:nowrap}
-.t{color:var(--mut);font-variant-numeric:tabular-nums;font-size:13px}
-#logs{font:12.5px/1.5 ui-monospace,Menlo,monospace;color:#c9d1d9;max-height:230px;overflow:auto;white-space:pre-wrap}
-form{display:flex;gap:8px;margin-top:10px}input{flex:1;background:#0d1117;color:var(--fg);border:1px solid var(--line);
- border-radius:8px;padding:9px 11px;font:inherit}button{background:#238636;color:#fff;border:0;border-radius:8px;
- padding:9px 14px;font:inherit;font-weight:600;cursor:pointer}.quick{display:flex;gap:6px;flex-wrap:wrap}
-.quick button{background:#30363d;font-weight:500;padding:6px 11px}
-#chat{display:flex;flex-direction:column;gap:6px;max-height:260px;min-height:60px;overflow:auto;margin-bottom:10px}
-.msg{max-width:85%;padding:7px 11px;border-radius:12px;line-height:1.4}.msg .w{font-size:11px;color:var(--mut);margin-bottom:2px}
-.msg.q{align-self:flex-end;background:#1f6feb33;border:1px solid #1f6feb66}.msg.a{align-self:flex-start;background:#11171d;border:1px solid var(--line)}
-.msg.wait{color:var(--mut);font-style:italic}.empty{color:var(--mut);font-size:13px}.col{display:flex;flex-direction:column;gap:16px}
-@media(max-width:900px){main{grid-template-columns:1fr}}
+ font:16px/1.45 "Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif}
+header{display:flex;align-items:center;gap:14px;padding:12px 24px;background:#fff;border-bottom:1px solid var(--line)}
+header h1{font-size:19px;margin:0;font-weight:800;white-space:nowrap}
+.pill{white-space:nowrap;font-size:13px;padding:3px 10px;border-radius:99px;background:var(--soft);color:var(--mut);border:1px solid var(--line)}
+.pill.ok::before{content:"●";color:var(--ok);margin-right:5px}.pill.bad{color:var(--emer);border-color:#f3c1c4;background:#fff0f1}
+.pill.bad::before{content:"●";margin-right:5px}.clock{margin-left:auto;color:var(--mut);font-variant-numeric:tabular-nums;font-size:15px}
+main{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px;padding:16px 24px}
+.card{background:var(--card);border-radius:14px;padding:16px 18px;box-shadow:0 1px 2px #0001}
+.card h2{font-size:14px;color:var(--mut);font-weight:700;margin:0 0 10px}
+/* 상태 띠 */
+#hero{grid-column:1/-1;border-radius:16px;color:#fff;padding:18px 26px 20px;background:var(--normal);transition:background .3s}
+#hero.emergency{animation:blink 1s infinite}@keyframes blink{50%{filter:brightness(1.25)}}
+.hrow{display:flex;align-items:baseline;gap:18px;flex-wrap:wrap}
+#title{font-size:44px;font-weight:900;letter-spacing:-.5px}#desc{font-size:20px;opacity:.92}
+#timer{margin-left:auto;font-size:20px;font-variant-numeric:tabular-nums;opacity:.95}
+.steps{display:flex;gap:8px;margin-top:16px}
+.step{flex:1;background:#ffffff22;border-radius:10px;padding:8px 12px;font-size:15px;opacity:.6;position:relative}
+.step b{display:block;font-size:17px}.step.done{opacity:.85}.step.cur{opacity:1;background:#ffffff44;outline:2px solid #fff}
+.bar{height:10px;background:#ffffff33;border-radius:99px;margin-top:12px;overflow:hidden}
+#fill{height:100%;width:0;background:#fff;border-radius:99px;transition:width .4s linear}
+#barlabel{font-size:15px;margin-top:6px;opacity:.95;min-height:22px}
+/* 카메라 */
+#cam{width:100%;aspect-ratio:4/3;max-height:430px;background:#111;border-radius:10px;display:flex;align-items:center;
+ justify-content:center;color:#999;overflow:hidden}#cam img{width:100%;height:100%;object-fit:contain}
+/* 센서 */
+.groups{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.grp{background:var(--soft);border-radius:10px;padding:10px 12px}.grp h3{font-size:13px;margin:0 0 6px;color:var(--mut)}
+.kv{display:flex;justify-content:space-between;padding:3px 0;font-size:15px}.kv span:first-child{color:var(--mut)}
+.kv .v{font-weight:700;color:#57606a}.v.bad{color:var(--emer)}.v.warn{color:var(--warn)}.v.good{color:var(--ok)}.v.info{color:var(--info)}
+/* 알림·타임라인 */
+ul{list-style:none;margin:0;padding:0;max-height:200px;overflow:auto}
+.al{display:flex;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--soft);font-size:15px}
+.tag{font-size:12px;padding:2px 8px;border-radius:99px;color:#fff;font-weight:700;white-space:nowrap}
+.t{color:var(--mut);font-variant-numeric:tabular-nums;font-size:13px;white-space:nowrap}
+#tl{max-height:250px;overflow:auto;padding-left:4px}
+.ev{position:relative;padding:0 0 12px 18px;border-left:2px solid var(--line);margin-left:6px}
+.ev::before{content:"";position:absolute;left:-7px;top:4px;width:12px;height:12px;border-radius:50%;background:var(--mut)}
+.ev.emergency::before{background:var(--emer)}.ev.warning::before{background:var(--warn)}.ev.info::before{background:var(--info)}
+.ev .h{font-weight:700;font-size:15px}.ev .d{font-size:14px;color:var(--mut)}
+.fb{font-size:11px;background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:0 6px;margin-left:6px;color:var(--mut);font-weight:500}
+/* 명령 대화 */
+#chat{display:flex;flex-direction:column;gap:6px;max-height:200px;min-height:40px;overflow:auto;margin-bottom:10px}
+.msg{max-width:85%;padding:7px 12px;border-radius:14px;font-size:15px}.msg .w{font-size:11px;color:var(--mut)}
+.msg.q{align-self:flex-end;background:#ddebfb}.msg.a{align-self:flex-start;background:var(--soft)}.msg.wait{color:var(--mut);font-style:italic}
+.empty{color:var(--mut);font-size:14px}
+.quick{display:flex;gap:6px;flex-wrap:wrap}button{border:0;border-radius:9px;padding:8px 13px;font:inherit;font-weight:700;cursor:pointer}
+.quick button{background:var(--soft);border:1px solid var(--line);color:var(--fg);font-weight:600}
+.quick button.main{background:var(--emer);color:#fff;border:0}
+form{display:flex;gap:8px;margin-top:8px}input{flex:1;background:var(--soft);border:1px solid var(--line);border-radius:9px;padding:9px 12px;font:inherit}
+form button{background:#1f2328;color:#fff}.col{display:flex;flex-direction:column;gap:16px}
+@media(max-width:1000px){main{grid-template-columns:1fr}.groups{grid-template-columns:1fr}}
 </style></head><body>
-<header><h1>1인 가구 어르신 낙상 돌봄</h1><span class="clock" id="clock"></span></header>
+<header><h1>1인 가구 어르신 낙상 돌봄</h1><span class="pill" id="p-cam">카메라</span><span class="pill" id="p-imu">허리 센서</span>
+ <span class="pill ok">현관 Arduino</span><span class="clock" id="clock"></span></header>
 <main>
+ <section id="hero"><div class="hrow"><div id="title">-</div><div id="desc"></div><div id="timer"></div></div>
+  <div class="steps"><div class="step" id="s0"><b>평소</b>이상 없음</div><div class="step" id="s1"><b>쓰러짐 감지</b>카메라·허리 충격</div>
+   <div class="step" id="s2"><b>확인 중</b><span id="s2d">확인 부저</span></div><div class="step" id="s3"></div></div>
+  <div class="bar"><div id="fill"></div></div><div id="barlabel"></div></section>
  <div class="col">
-  <div class="card"><h2>카메라 (관절 · 자세)</h2><div id="cam">카메라 없이 실행 중</div></div>
-  <div class="card"><h2>명령 (보호자 · 사용자 말)</h2>
-   <div id="chat"><div class="empty">버튼을 누르거나 말을 적어 보내면 여기에 답이 나옵니다.</div></div>
-   <div class="quick"><button data-q="경보 꺼줘">경보 꺼줘</button><button data-q="지금 어때?">지금 어때?</button>
+  <div class="card"><h2>카메라 · 자세 인식 (Jetson pose)</h2><div id="cam">카메라 없이 실행 중</div></div>
+  <div class="card"><h2>명령 · 대화</h2><div id="chat"><div class="empty">버튼을 누르거나 말을 보내면 여기에 답이 나옵니다.</div></div>
+   <div class="quick"><button class="main" data-q="경보 꺼줘">경보 꺼줘</button><button data-q="지금 어때?">지금 어때?</button>
     <button data-q="부저만 꺼">부저만 꺼</button><button data-q="불 꺼">불 꺼</button></div>
    <form id="f"><input id="q" placeholder="예: 괜찮대 경보 멈춰" autocomplete="off"><button>보내기</button></form></div>
-  <div class="card"><h2>처리 기록</h2><div id="logs"></div></div>
  </div>
  <div class="col">
-  <div id="status" class="none"><div class="big" id="rule">-</div><div class="sub" id="sub"></div></div>
-  <div class="card"><h2>현관 장치 (Arduino)</h2><div class="dev">
-   <div class="tile"><div class="k">LED</div><div class="v" id="led">-</div></div>
-   <div class="tile"><div class="k">부저</div><div class="v" id="buzz">-</div></div>
-   <div class="tile"><div class="k">걸린 경보</div><div class="v" id="latched">-</div></div></div></div>
-  <div class="card"><h2>센서</h2><div class="grid" id="tiles"></div></div>
-  <div class="card"><h2>보호자 알림 (MQTT)</h2><ul id="alerts"><li class="t">아직 없음</li></ul></div>
+  <div class="card"><h2>센서</h2><div class="groups">
+   <div class="grp"><h3>카메라</h3><div id="g-cam"></div></div>
+   <div class="grp"><h3>허리 센서 (Nano IMU)</h3><div id="g-imu"></div></div>
+   <div class="grp"><h3>현관 (Arduino)</h3><div id="g-home"></div></div></div></div>
+  <div class="card"><h2>보호자 알림 (MQTT)</h2><ul id="alerts"><li class="empty">아직 보낸 알림 없음</li></ul></div>
+  <div class="card"><h2>사건 기록</h2><div id="tl"><div class="empty">아직 없음</div></div></div>
  </div>
 </main>
 <script>
-const C={none:"var(--none)",info:"var(--info)",warning:"var(--warning)",emergency:"var(--emergency)"};
-const LV={none:"평소",info:"알림",warning:"주의",emergency:"위급"};
 const $=id=>document.getElementById(id);
-const DEV={off:"꺼짐",on:"켜짐",blink_slow:"천천히 깜빡",blink_fast:"빠르게 깜빡",short:"확인음",siren:"사이렌"};
-const FS={none:"없음",fallen:"쓰러짐",recovered:"일어남"},PO={none:"-",standing:"서 있음",sitting:"앉음",lying:"누움"};
-function tile(k,v,c){return `<div class="tile"><div class="k">${k}</div><div class="v ${c||""}">${v}</div></div>`}
-function yn(b,y,n,bad){return [b?y:n,b?(bad?"bad":"on"):""]}
-let camShown=false;
+const BG={none:"var(--normal)",info:"var(--info)",warning:"var(--warn)",emergency:"var(--emer)"};
+const LV={none:"평소",info:"알림",warning:"주의",emergency:"위급"};
+const DESC={normal:"이상 없음",night_walk:"밤에 걷는 중 · 무드등을 켰습니다",dark_noise:"어두운 곳에서 큰 소리 · 불을 켰습니다",
+ fall_wait:"쓰러짐 감지 · 잠시 지켜보는 중",fall_check:"괜찮은지 확인 중 · 허리 센서를 흔들면 응답",
+ fall_acked:"괜찮다고 응답함 · 계속 지켜보는 중",fall_unresponsive:"응답 없음 · 사이렌 · 보호자에게 위급 알림",fall_recovered:"다시 일어났습니다"};
+let SHORT=3,LONG=10;
+const PO={none:"-",standing:"서 있음",sitting:"앉음",lying:"누움"},LED={off:"꺼짐",on:"켜짐",blink_slow:"천천히 깜빡",blink_fast:"빠르게 깜빡"},
+ BZ={off:"꺼짐",short:"확인음",siren:"사이렌"};
+const kv=(k,v,c)=>`<div class="kv"><span>${k}</span><span class="v ${c||""}">${v}</span></div>`;
+const esc=t=>t.replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+let camShown=false,chatKey="",tlKey="";
+function hero(s){
+ const sc=s.scene||{},r=s.rule||"normal",fallen=sc.fall_state==="fallen",ly=sc.lying_s||0;
+ let bg=BG[s.level]||BG.none;if(r==="fall_acked")bg="var(--info)";if(r==="fall_recovered")bg="var(--ok)";
+ $("hero").style.background=bg;$("hero").className=s.level==="emergency"?"emergency":"";
+ $("title").textContent=s.rule_ko;$("desc").textContent=DESC[r]||"";
+ $("timer").textContent=fallen?`쓰러진 지 ${ly.toFixed(1)}초`:"";
+ const cur=!fallen?0:(r==="fall_unresponsive"||r==="fall_acked")?3:r==="fall_check"?2:1;
+ for(let i=0;i<4;i++){$("s"+i).className="step"+(i<cur?" done":i===cur?" cur":"")}
+ SHORT=s.short_s||SHORT;LONG=s.long_s||LONG;$("s2d").textContent=`${SHORT}초 · 확인 부저`;
+ $("s3").innerHTML=r==="fall_acked"?"<b>괜찮다고 응답 ✓</b>흔들기로 응답, 사이렌 안 울림":`<b>응답 없음</b>${LONG}초 · 사이렌·보호자`;
+ let p=0,lab="";
+ if(fallen&&r!=="fall_acked"&&r!=="fall_unresponsive"){
+  if(ly<SHORT){p=ly/SHORT;lab=`확인 부저까지 ${(SHORT-ly).toFixed(1)}초`}
+  else{p=(ly-SHORT)/(LONG-SHORT);lab=`사이렌까지 ${Math.max(0,LONG-ly).toFixed(1)}초 · 허리를 흔들면 멈춤`}}
+ else if(r==="fall_unresponsive"){p=1;lab="보호자 폰에 위급 알림을 보냈습니다 · '경보 꺼줘'로 해제"}
+ else if(r==="fall_acked"){p=1;lab="응답 뒤에도 60초 넘게 누워 있으면 다시 확인합니다"}
+ $("fill").style.width=Math.min(100,p*100)+"%";$("barlabel").textContent=lab;
+}
+function sensors(s){
+ const sc=s.scene;if(!sc)return;
+ $("g-cam").innerHTML=kv("사람",sc.people+"명")+kv("자세",PO[sc.posture],sc.posture==="lying"?"bad":"")+
+  kv("낙상",{none:"없음",fallen:"쓰러짐",recovered:"일어남"}[sc.fall_state],sc.fall_state==="fallen"?"bad":sc.fall_state==="recovered"?"good":"");
+ $("g-imu").innerHTML=kv("연결",sc.wearable_ok?"연결됨":"끊김",sc.wearable_ok?"":"bad")+kv("충격",sc.impact?"감지":"없음",sc.impact?"bad":"")+
+  kv("누움",sc.imu_lying?"누움":"아님",sc.imu_lying?"warn":"")+kv("흔들기 응답",sc.ack?"괜찮음":"-",sc.ack?"info":"");
+ $("g-home").innerHTML=kv("조도",`${sc.light} · ${sc.is_dark?"어두움":"밝음"}`)+kv("소리",sc.loud?"큼":"조용",sc.loud?"warn":"")+
+  kv("LED",LED[s.led]||s.led,s.led==="blink_fast"?"bad":"")+kv("부저",BZ[s.buzz]||s.buzz,s.buzz==="siren"?"bad":s.buzz==="short"?"warn":"");
+ $("p-imu").className="pill "+(sc.wearable_ok?"ok":"bad");$("p-cam").className="pill "+(s.camera?"ok":"bad");
+}
+function alerts(s){if(s.alerts.length)$("alerts").innerHTML=s.alerts.map(a=>
+ `<li class="al"><span class="t">${a.t}</span><span class="tag" style="background:${BG[a.level]}">${LV[a.level]}</span>${a.text}</li>`).join("")}
+function timeline(s){
+ const key=s.logs.length+"|"+(s.logs[s.logs.length-1]||"");if(key===tlKey)return;tlKey=key;
+ const g=[];for(const l of s.logs){const [t,...r]=l.split(" ");const m=r.join(" ");
+  if(!g.length||g[g.length-1].t!==t)g.push({t,items:[],fb:false,lv:"none",title:""});const e=g[g.length-1];
+  if(m.startsWith("LLM 응답 없음")){e.fb=true;continue}
+  const a=m.match(/^보호자 알림: (.*)/);if(a&&!e.title){e.title=a[1];const al=s.alerts.find(x=>x.t===t);if(al)e.lv=al.level;continue}
+  e.items.push(m)}
+ const h=g.slice(-12).reverse().map(e=>`<div class="ev ${e.lv}"><div class="h"><span class="t">${e.t}</span> ${esc(e.title||e.items.shift()||"")}${e.fb?'<span class="fb">LLM 없이 정책대로</span>':""}</div>`+
+  (e.items.length?`<div class="d">${e.items.map(esc).join(" · ")}</div>`:"")+"</div>");
+ if(h.length)$("tl").innerHTML=h.join("");
+}
+function chat(ch){
+ const last=ch[ch.length-1],wait=!!last&&last.who!=="답",key=ch.length+(wait?"w":"");if(key===chatKey||!ch.length)return;chatKey=key;
+ const h=ch.map(m=>`<div class="msg ${m.who==="답"?"a":"q"}"><div class="w">${m.t} ${m.who}</div>${esc(m.text)}</div>`);
+ if(wait)h.push('<div class="msg a wait">처리 중…</div>');$("chat").innerHTML=h.join("");$("chat").scrollTop=1e6;
+}
 async function tick(){
  $("clock").textContent=new Date().toLocaleTimeString("ko-KR");
- let s; try{s=await (await fetch("/state")).json()}catch(e){$("sub").textContent="에이전트 연결 끊김";return}
+ let s;try{s=await (await fetch("/state")).json()}catch(e){$("desc").textContent="에이전트 연결 끊김";return}
  if(s.camera&&!camShown){$("cam").innerHTML='<img src="/video">';camShown=true}
- $("status").className=s.level;$("status").style.background=C[s.level];
- $("rule").textContent=s.rule_ko;const sc=s.scene;
- $("sub").textContent=`단계: ${LV[s.level]}`+(sc&&sc.fall_state==="fallen"?` · 쓰러진 지 ${sc.lying_s.toFixed(1)}초`:"");
- $("led").textContent=DEV[s.led]||s.led;$("led").className="v "+(s.led!=="off"?"on":"");
- $("buzz").textContent=DEV[s.buzz]||s.buzz;$("buzz").className="v "+(s.buzz==="siren"?"bad":s.buzz!=="off"?"on":"");
- $("latched").textContent=LV[s.latched];
- if(sc){const t=[];
-  t.push(tile("사람",sc.people+"명"));t.push(tile("자세",PO[sc.posture]));t.push(tile("낙상",FS[sc.fall_state],sc.fall_state==="fallen"?"bad":""));
-  t.push(tile("허리 센서",sc.wearable_ok?"연결":"끊김",sc.wearable_ok?"good":"bad"));t.push(tile("허리 누움",...yn(sc.imu_lying,"누움","아님",true)));
-  t.push(tile("응답(흔들기)",sc.ack?"괜찮음":"-",sc.ack?"good":""));t.push(tile("충격",...yn(sc.impact,"감지","-",true)));
-  t.push(tile("조도",`${sc.light} ${sc.is_dark?"어두움":"밝음"}`,sc.is_dark?"on":""));t.push(tile("소리",...yn(sc.loud,"큼","-")));
-  $("tiles").innerHTML=t.join("")}
- if(s.alerts.length)$("alerts").innerHTML=s.alerts.map(a=>`<li><span class="t">${a.t}</span><span class="tag" style="background:${C[a.level]}">${LV[a.level]}</span>${a.text}</li>`).join("");
- renderChat(s.chat);
- const L=$("logs"),atEnd=L.scrollTop+L.clientHeight>=L.scrollHeight-5;L.textContent=s.logs.join("\\n");if(atEnd)L.scrollTop=L.scrollHeight;
-}
-let chatN=-1,waiting=false;
-const esc=t=>t.replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
-function renderChat(ch){
- const last=ch[ch.length-1];waiting=!!last&&last.who!=="답";
- const key=ch.length+(waiting?"w":"");if(key===chatN)return;chatN=key;
- if(!ch.length)return;
- const h=ch.map(m=>m.who==="답"?`<div class="msg a"><div class="w">${m.t} 답</div>${esc(m.text)}</div>`
-  :`<div class="msg q"><div class="w">${m.t} ${m.who}</div>${esc(m.text)}</div>`);
- if(waiting)h.push('<div class="msg a wait">처리 중…</div>');
- const C2=$("chat");C2.innerHTML=h.join("");C2.scrollTop=C2.scrollHeight;
+ hero(s);sensors(s);alerts(s);timeline(s);chat(s.chat||[]);
 }
 async function send(q){if(!q)return;await fetch("/command",{method:"POST",body:q});tick()}
 $("f").onsubmit=e=>{e.preventDefault();send($("q").value.trim());$("q").value=""};
