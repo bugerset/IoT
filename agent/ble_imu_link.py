@@ -15,6 +15,8 @@
   ack        : "마지막 확인 요청 뒤의 응답". 확인 요청은 새 충격 또는 request_ack()(에이전트가 확인 부저를
                낼 때마다 부름). 요청 뒤 |g| > ACK_DPS 흔들림이 ACK_SHAKES번 이상 → true.
                충격 후 ACK_IGNORE_S(넘어지는 동작 자체의 회전)는 세지 않는다 (과제 3 흔들림 감지 방식).
+               누운 채로 세게 흔들면 가속도가 IMPACT_G를 넘고 기울기도 흔들리므로, 누운 상태의 흔들기는 새 충격으로
+               보지 않고, 흔드는 동안과 그 뒤 SHAKE_HOLD_S는 누움을 풀지 않는다 (12/11 Jetson: 흔들어도 부저가 안 꺼짐)
                해제 뒤에도 못 일어나면 에이전트가 다시 확인 → request_ack()로 false가 되어 응답을 다시 받는다
   wearable_ok: 마지막 패킷이 WEARABLE_TIMEOUT_S 이내. false면 impact·imu_lying은 false (스키마 규칙).
                ack는 이미 판정된 값이라 끊겨도 유지한다 (docs/alarm-policy.md, 평가셋 ev-fall_acked-04).
@@ -43,6 +45,7 @@ LYING_CONFIRM_S = 2.0
 ACK_DPS = 190.0           # 과제 3 내 기준값 (100 + N×10, N=9)
 ACK_IGNORE_S = 2.0
 ACK_SHAKES = 2
+SHAKE_HOLD_S = 1.0        # 흔드는 동안과 그 뒤 이 시간은 누움을 풀지 않음 (흔들 때 기울기가 흔들려 '일어남'으로 읽히던 문제)
 WEARABLE_TIMEOUT_S = 1.0
 UPRIGHT_DEFAULT = (0.0, 0.0, 1.0)   # 기준 자세를 아직 안 쟀을 때 (보드를 평평하게 둔 상태)
 
@@ -81,6 +84,7 @@ class ImuState:
         self.shakes = 0
         self.shaking = False
         self.ack_from: float | None = None     # 이 시각 이후의 흔들림만 응답으로 센다
+        self.fast_t: float | None = None       # 마지막으로 빠르게 돈(흔든) 시각
 
     def calibrate(self, accels) -> None:
         """선 자세로 찬 상태의 가속도 평균을 기준 자세로 삼는다."""
@@ -96,15 +100,22 @@ class ImuState:
         while self.times and t - self.times[0] > 1.0:
             self.times.popleft()
 
-        if _norm(accel) > IMPACT_G:
+        fast = _norm(gyro) > ACK_DPS
+        if fast:
+            self.fast_t = t
+        # 누운 채로 흔들면 가속도도 IMPACT_G를 넘는다. 이것을 새 낙상 충격으로 보면 흔들기 횟수가 0으로 돌아가
+        # 응답이 세지지 않으므로(12/11 Jetson 실측), 누운 상태에서 빠르게 돌며 생긴 큰 가속도는 충격으로 보지 않는다.
+        # 서 있다가 넘어지는 충격은 아직 누움이 아니므로 그대로 충격이다.
+        if _norm(accel) > IMPACT_G and not (fast and self.lying):
             if self.impact_t is None or t - self.impact_t > IMPACT_HOLD_S:
                 self.shakes = 0                                # 새 충격 = 새 확인 요청
                 self.ack_from = t + ACK_IGNORE_S
             self.impact_t = t
 
         tilt = angle_deg(accel, self.upright)
+        shaken = self.fast_t is not None and t - self.fast_t < SHAKE_HOLD_S
         if self.lying:
-            if tilt < LYING_OFF_DEG:
+            if tilt < LYING_OFF_DEG and not shaken:
                 self.lying, self.tilted_since = False, None
         elif tilt > LYING_ON_DEG:
             if self.tilted_since is None:
@@ -114,7 +125,6 @@ class ImuState:
         else:
             self.tilted_since = None
 
-        fast = _norm(gyro) > ACK_DPS
         if fast and not self.shaking and self.ack_from is not None and t >= self.ack_from:
             self.shakes += 1                                   # 기준을 새로 넘은 순간만 1회
         self.shaking = fast
