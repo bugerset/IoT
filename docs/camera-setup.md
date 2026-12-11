@@ -13,6 +13,7 @@ pip install -r requirements.txt
 pip install "cuda-python>=12.6,<12.7"     # TensorRT 엔진의 GPU 메모리 관리 (torch 불필요)
 pip install ultralytics flask             # ONNX 내보내기와 감지 화면
 pip install "numpy>=1.24,<2" "onnx>=1.12,<1.18" "ml_dtypes<0.5" "onnxruntime<1.20" onnxslim
+pip install --no-deps "cuda-bindings>=12.9,<13"   # ultralytics가 받는 torch가 cuda-bindings 13(CUDA 13)을 깔면 JetPack 6.2(CUDA 12.6)에서 cudaErrorInsufficientDriver
                                           # ultralytics가 받는 최신 onnx는 numpy 2를 끌어와 시스템 OpenCV가 깨짐 (Jetson 12/11 확인)
 ```
 
