@@ -99,6 +99,13 @@ Jetson Orin Nano 한 대에서 CSI 카메라와 허리 IMU로 어르신의 낙�
   4. Nano가 연결되면 처음 2초는 허리에 차고 바로 선 자세로 있습니다 (기준 자세 측정, `--calib`).
   5. 시연 화면: 터미널에 찍힌 `http://<Jetson IP>:8000`을 같은 Wi-Fi의 노트북·폰 브라우저로 엽니다. 카메라(관절·자세), 지금 규칙과 경보 단계, LED·부저, 센서, 보호자 알림, 로그가 나오고, 명령 버튼·입력창으로 "경보 꺼줘" 같은 말을 보낼 수 있습니다.
   6. 보호자 폰: MQTT 앱(안드로이드 IoT MQTT Panel, 아이폰 MQTTool 등)에서 브로커 `broker.hivemq.com:1883`, `aiot-hs/fallcare-1279/guardian/#` 구독 → 알림(`alert`)·답(`reply`)·연결 상태(`status`). 질문은 `aiot-hs/fallcare-1279/guardian/ask`에 "지금 어때?" 같은 말을 그대로 보냅니다.
+     - 폰에서 "경보 꺼줘"까지 하려면 공개 브로커 대신 Jetson의 비밀번호 있는 mosquitto를 씁니다. 공개 브로커에서는 아무나 보낼 수 있어 상태 질문만 받습니다.
+       ```bash
+       sudo bash scripts/setup_mosquitto.sh            # 한 번만: 설치, guardian 계정(비밀번호는 무작위로 ~/.mqtt_guardian), 익명 접속 막기, 자체 시험
+       export MQTT_PASSWORD=$(cat ~/.mqtt_guardian)    # 비밀번호가 셸 기록에 남지 않게
+       python3 -m agent.main --live --mqtt-host localhost --mqtt-user guardian
+       ```
+       폰 앱은 브로커 `<Jetson IP>:1883`, 사용자 `guardian`, 비밀번호는 Jetson에서 `cat ~/.mqtt_guardian`. 폰과 Jetson이 같은 Wi-Fi여야 합니다(학교 Wi-Fi가 기기끼리 막으면 폰 핫스팟). 시연이 끝나면 `sudo systemctl disable --now mosquitto`
   7. 끝낼 때 `Ctrl+C` (LED·부저를 끄고 종료)
 - [x] 장비 없이 연습: `python3 -m agent.main --live --fake-arduino --imu-name "" --mqtt-host ""` → 키보드나 웹 화면으로 명령을 보내 봅니다.
 - [x] 장치별 단독 확인
