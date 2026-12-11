@@ -14,6 +14,16 @@ pip install "cuda-python>=12.6,<12.7"     # TensorRT 엔진의 GPU 메모리 관
 pip install ultralytics flask             # ONNX 내보내기와 감지 화면
 ```
 
+### cuda-bindings 13 충돌 (12/11 실측)
+
+venv에 CUDA 13용 torch(`torch 2.x+cu130`)를 깔면 `cuda-bindings 13.x`가 함께 들어와 `cuda-python 12.6`의 `cuda` 패키지를 덮어씁니다. 그러면 엔진 실행·INT8 캘리브레이션이 `cudaErrorInsufficientDriver`(35)로 실패합니다(CUDA 12.6 드라이버). pip에는 `cuda-bindings 12.6`이 없으므로, 같이 쓰는 venv를 건드리지 않고 `cuda-python 12.6`만 따로 설치해 앞에 둡니다.
+
+```bash
+~/venvs/iot/bin/python3 -m pip install --no-deps --target ~/pylib_cu126 "cuda-python==12.6.2.post1"
+export PYTHONPATH=~/pylib_cu126:.          # 엔진 빌드·실행·측정 전에
+python3 -c "from vision.pose import DeviceMemory; DeviceMemory(); print('ok')"
+```
+
 ### OpenCV 충돌
 
 `pip install ultralytics`는 GStreamer 없이 빌드된 `opencv-python`을 함께 설치하며, 이 패키지가 시스템 OpenCV를 가립니다. 이 상태에서는 CSI 카메라가 열리지 않습니다.
@@ -70,6 +80,21 @@ python3 -m vision.detector --model models/yolo11n-pose_fp16.engine --source csi 
 | `sit_` | 의자에 앉기 | 넘어짐 판정 false, 마지막 자세 sitting |
 | `stand_` | 서기·걷기 | 넘어짐 판정 false, 마지막 자세 standing |
 
+### 영상으로 먼저 녹화 (12/11 실측 방법)
+
+카메라를 반납하기 전에 원본 영상을 먼저 남기고, 관절 좌표 CSV·정밀도별 정확도는 나중에 영상에서 뽑습니다(`--source`에 영상 파일을 주면 같은 규칙이 영상 FPS 기준 시각으로 돕니다).
+
+```bash
+/usr/bin/python3 scripts/record_clips.py                     # http://<jetson>:5001 미리보기·녹화 (노트북에서는 ssh -N -L 5001:localhost:5001)
+python3 scripts/cut_clips.py clips/takes/take_02.mp4 fall_02:0:10.5 lie_02:13:25.5   # 표시 없이 찍은 긴 녹화 자르기
+```
+
+- 동작마다: 2~3초 서 있기 → 동작 → 끝 자세로 5초 이상 가만히 → (일어나는 장면은 자름). `fell`은 누운 시점 직전 `FALL_LOOKBACK_S`(3초) 안의 낙차를 보므로 앞의 서 있는 시간이 필요합니다.
+- 12/11에는 긴 녹화 6개에서 동작별 6개씩 24개를 잘랐습니다. 자른 구간은 `dataset/falls/clips_log.csv`.
+- USB 웹캠(Logitech C270)은 밝기에 따라 20~30 fps로 바뀌므로, `record_clips.py`는 실제로 받은 프레임 수/시간으로 FPS를 다시 써서 저장합니다.
+
+### 카메라에서 바로 관절 좌표 녹화
+
 ```bash
 python3 -m vision.detector --model models/yolo11n-pose_fp16.engine --source csi --record dataset/falls/fall_01.csv
 python3 -m vision.detector --eval "dataset/falls/*.csv"       # 동작별 맞힌 수 (모델 없이 규칙만)
@@ -86,4 +111,6 @@ python3 -m vision.bench_pose models/yolo11n-pose_fp32.engine models/yolo11n-pose
 ```
 
 - 구간별(전처리, 모델, 후처리) 평균·p95 지연, FPS, 메모리(MemAvailable 차이), 동작별 맞힌 수가 Markdown 표로 출력되고 `results_pose.json`에 저장됩니다.
+- INT8 캘리브레이션 사진은 카메라로 새로 찍지 않고 녹화 영상에서 뽑을 수 있습니다: `python3 scripts/calib_from_clips.py "clips/takes/*.mp4" calib_frames` (12/11 실측은 이 방법, 300장). `calib_frames/`가 차 있으면 `build_engines.sh`는 촬영을 건너뜁니다.
+- 12/11 Jetson 결과는 [results.md](results.md#전문가-모델-pose-정밀도별-측정-1211-jetson)와 `docs/pose_bench_jetson.json`.
 - 정확도용 `clips/*.mp4`는 시연 장소에서 같은 이름 규칙(`fall_01.mp4` 등)으로 촬영한 영상입니다. 영상은 로컬에만 두고, 같은 동작의 관절 좌표 CSV를 `dataset/falls/`에 올립니다.

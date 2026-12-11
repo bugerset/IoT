@@ -1,0 +1,455 @@
+{
+  "frames": "clips/stand_02.mp4",
+  "results": [
+    {
+      "model": "yolo11n-pose_fp32.engine",
+      "size_MB": 17.5,
+      "pre_ms": {
+        "mean": 5.28,
+        "p95": 5.34
+      },
+      "infer_ms": {
+        "mean": 19.85,
+        "p95": 23.22
+      },
+      "post_ms": {
+        "mean": 0.87,
+        "p95": 0.93
+      },
+      "total_ms": {
+        "mean": 26.01,
+        "p95": 29.36
+      },
+      "fps": 38.4,
+      "mem_MB": 301,
+      "accuracy": [
+        {
+          "label": "fall",
+          "n": 6,
+          "fell_ok": 3,
+          "posture_ok": 6,
+          "both_ok": 3
+        },
+        {
+          "label": "lie",
+          "n": 6,
+          "fell_ok": 3,
+          "posture_ok": 6,
+          "both_ok": 3
+        },
+        {
+          "label": "sit",
+          "n": 6,
+          "fell_ok": 6,
+          "posture_ok": 6,
+          "both_ok": 6
+        },
+        {
+          "label": "stand",
+          "n": 6,
+          "fell_ok": 6,
+          "posture_ok": 6,
+          "both_ok": 6
+        }
+      ],
+      "clips": {
+        "fall_01.mp4": {
+          "fell": true,
+          "final": "lying"
+        },
+        "fall_02.mp4": {
+          "fell": false,
+          "final": "lying"
+        },
+        "fall_03.mp4": {
+          "fell": false,
+          "final": "lying"
+        },
+        "fall_04.mp4": {
+          "fell": true,
+          "final": "lying"
+        },
+        "fall_05.mp4": {
+          "fell": false,
+          "final": "lying"
+        },
+        "fall_06.mp4": {
+          "fell": true,
+          "final": "lying"
+        },
+        "lie_01.mp4": {
+          "fell": true,
+          "final": "lying"
+        },
+        "lie_02.mp4": {
+          "fell": true,
+          "final": "lying"
+        },
+        "lie_03.mp4": {
+          "fell": false,
+          "final": "lying"
+        },
+        "lie_04.mp4": {
+          "fell": false,
+          "final": "lying"
+        },
+        "lie_05.mp4": {
+          "fell": false,
+          "final": "lying"
+        },
+        "lie_06.mp4": {
+          "fell": true,
+          "final": "lying"
+        },
+        "sit_01.mp4": {
+          "fell": false,
+          "final": "sitting"
+        },
+        "sit_02.mp4": {
+          "fell": false,
+          "final": "sitting"
+        },
+        "sit_03.mp4": {
+          "fell": false,
+          "final": "sitting"
+        },
+        "sit_04.mp4": {
+          "fell": false,
+          "final": "sitting"
+        },
+        "sit_05.mp4": {
+          "fell": false,
+          "final": "sitting"
+        },
+        "sit_06.mp4": {
+          "fell": false,
+          "final": "sitting"
+        },
+        "stand_01.mp4": {
+          "fell": false,
+          "final": "standing"
+        },
+        "stand_02.mp4": {
+          "fell": false,
+          "final": "standing"
+        },
+        "stand_03.mp4": {
+          "fell": false,
+          "final": "standing"
+        },
+        "stand_04.mp4": {
+          "fell": false,
+          "final": "standing"
+        },
+        "stand_05.mp4": {
+          "fell": false,
+          "final": "standing"
+        },
+        "stand_06.mp4": {
+          "fell": false,
+          "final": "standing"
+        }
+      }
+    },
+    {
+      "model": "yolo11n-pose_fp16.engine",
+      "size_MB": 9.5,
+      "pre_ms": {
+        "mean": 3.61,
+        "p95": 3.86
+      },
+      "infer_ms": {
+        "mean": 10.08,
+        "p95": 10.13
+      },
+      "post_ms": {
+        "mean": 0.67,
+        "p95": 0.72
+      },
+      "total_ms": {
+        "mean": 14.36,
+        "p95": 14.61
+      },
+      "fps": 69.6,
+      "mem_MB": 12,
+      "accuracy": [
+        {
+          "label": "fall",
+          "n": 6,
+          "fell_ok": 3,
+          "posture_ok": 6,
+          "both_ok": 3
+        },
+        {
+          "label": "lie",
+          "n": 6,
+          "fell_ok": 3,
+          "posture_ok": 6,
+          "both_ok": 3
+        },
+        {
+          "label": "sit",
+          "n": 6,
+          "fell_ok": 6,
+          "posture_ok": 6,
+          "both_ok": 6
+        },
+        {
+          "label": "stand",
+          "n": 6,
+          "fell_ok": 6,
+          "posture_ok": 6,
+          "both_ok": 6
+        }
+      ],
+      "clips": {
+        "fall_01.mp4": {
+          "fell": true,
+          "final": "lying"
+        },
+        "fall_02.mp4": {
+          "fell": false,
+          "final": "lying"
+        },
+        "fall_03.mp4": {
+          "fell": false,
+          "final": "lying"
+        },
+        "fall_04.mp4": {
+          "fell": true,
+          "final": "lying"
+        },
+        "fall_05.mp4": {
+          "fell": false,
+          "final": "lying"
+        },
+        "fall_06.mp4": {
+          "fell": true,
+          "final": "lying"
+        },
+        "lie_01.mp4": {
+          "fell": true,
+          "final": "lying"
+        },
+        "lie_02.mp4": {
+          "fell": true,
+          "final": "lying"
+        },
+        "lie_03.mp4": {
+          "fell": false,
+          "final": "lying"
+        },
+        "lie_04.mp4": {
+          "fell": false,
+          "final": "lying"
+        },
+        "lie_05.mp4": {
+          "fell": false,
+          "final": "lying"
+        },
+        "lie_06.mp4": {
+          "fell": true,
+          "final": "lying"
+        },
+        "sit_01.mp4": {
+          "fell": false,
+          "final": "sitting"
+        },
+        "sit_02.mp4": {
+          "fell": false,
+          "final": "sitting"
+        },
+        "sit_03.mp4": {
+          "fell": false,
+          "final": "sitting"
+        },
+        "sit_04.mp4": {
+          "fell": false,
+          "final": "sitting"
+        },
+        "sit_05.mp4": {
+          "fell": false,
+          "final": "sitting"
+        },
+        "sit_06.mp4": {
+          "fell": false,
+          "final": "sitting"
+        },
+        "stand_01.mp4": {
+          "fell": false,
+          "final": "standing"
+        },
+        "stand_02.mp4": {
+          "fell": false,
+          "final": "standing"
+        },
+        "stand_03.mp4": {
+          "fell": false,
+          "final": "standing"
+        },
+        "stand_04.mp4": {
+          "fell": false,
+          "final": "standing"
+        },
+        "stand_05.mp4": {
+          "fell": false,
+          "final": "standing"
+        },
+        "stand_06.mp4": {
+          "fell": false,
+          "final": "standing"
+        }
+      }
+    },
+    {
+      "model": "yolo11n-pose_int8.engine",
+      "size_MB": 5.9,
+      "pre_ms": {
+        "mean": 5.28,
+        "p95": 5.45
+      },
+      "infer_ms": {
+        "mean": 12.56,
+        "p95": 12.77
+      },
+      "post_ms": {
+        "mean": 0.83,
+        "p95": 0.89
+      },
+      "total_ms": {
+        "mean": 18.67,
+        "p95": 18.99
+      },
+      "fps": 53.6,
+      "mem_MB": 35,
+      "accuracy": [
+        {
+          "label": "fall",
+          "n": 6,
+          "fell_ok": 4,
+          "posture_ok": 6,
+          "both_ok": 4
+        },
+        {
+          "label": "lie",
+          "n": 6,
+          "fell_ok": 1,
+          "posture_ok": 6,
+          "both_ok": 1
+        },
+        {
+          "label": "sit",
+          "n": 6,
+          "fell_ok": 6,
+          "posture_ok": 6,
+          "both_ok": 6
+        },
+        {
+          "label": "stand",
+          "n": 6,
+          "fell_ok": 6,
+          "posture_ok": 6,
+          "both_ok": 6
+        }
+      ],
+      "clips": {
+        "fall_01.mp4": {
+          "fell": true,
+          "final": "lying"
+        },
+        "fall_02.mp4": {
+          "fell": false,
+          "final": "lying"
+        },
+        "fall_03.mp4": {
+          "fell": false,
+          "final": "lying"
+        },
+        "fall_04.mp4": {
+          "fell": true,
+          "final": "lying"
+        },
+        "fall_05.mp4": {
+          "fell": true,
+          "final": "lying"
+        },
+        "fall_06.mp4": {
+          "fell": true,
+          "final": "lying"
+        },
+        "lie_01.mp4": {
+          "fell": true,
+          "final": "lying"
+        },
+        "lie_02.mp4": {
+          "fell": true,
+          "final": "lying"
+        },
+        "lie_03.mp4": {
+          "fell": false,
+          "final": "lying"
+        },
+        "lie_04.mp4": {
+          "fell": true,
+          "final": "lying"
+        },
+        "lie_05.mp4": {
+          "fell": true,
+          "final": "lying"
+        },
+        "lie_06.mp4": {
+          "fell": true,
+          "final": "lying"
+        },
+        "sit_01.mp4": {
+          "fell": false,
+          "final": "sitting"
+        },
+        "sit_02.mp4": {
+          "fell": false,
+          "final": "sitting"
+        },
+        "sit_03.mp4": {
+          "fell": false,
+          "final": "sitting"
+        },
+        "sit_04.mp4": {
+          "fell": false,
+          "final": "sitting"
+        },
+        "sit_05.mp4": {
+          "fell": false,
+          "final": "sitting"
+        },
+        "sit_06.mp4": {
+          "fell": false,
+          "final": "sitting"
+        },
+        "stand_01.mp4": {
+          "fell": false,
+          "final": "standing"
+        },
+        "stand_02.mp4": {
+          "fell": false,
+          "final": "standing"
+        },
+        "stand_03.mp4": {
+          "fell": false,
+          "final": "standing"
+        },
+        "stand_04.mp4": {
+          "fell": false,
+          "final": "standing"
+        },
+        "stand_05.mp4": {
+          "fell": false,
+          "final": "standing"
+        },
+        "stand_06.mp4": {
+          "fell": false,
+          "final": "standing"
+        }
+      }
+    }
+  ]
+}

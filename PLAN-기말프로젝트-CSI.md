@@ -227,21 +227,21 @@ LED·조도 핀은 강의 `led_serial.ino`와 같게 두어 강의 코드를 그
 - **검증:** 매트 위 넘어짐 10회 검출 수, 털썩 앉기·보드 떨어뜨리기 오탐 수, 흔들어 응답 10회 인식 수. 전원 뽑으면 1초 안에 `wearable_ok=false`. 녹화한 패킷 CSV로 판정 pytest(보드 없이)
 - **보안(E4):** 보드는 누구의 연결이든 받음(15주차 과제 6) → Jetson은 고정 주소로만 연결, 페어링·암호화는 한계 절에
 
-### 4. [B] CSI 카메라 공용 모듈: **코드·테스트 작성(12/9), Jetson 실행 전**
+### 4. [B] CSI 카메라 공용 모듈: **코드·테스트 작성(12/9), 12/11 Jetson 실행: CSI 없어 USB 웹캠(C270) 640×480, 5초 FPS 15.3**
 - **출발:** `camera_stream.py`
 - **파일:** `vision/camera.py`, `scripts/check_camera.sh`, `docs/camera-setup.md`, `tests/test_camera.py`
 - **변경:** `open_camera(source)` 하나가 `csi`(`nvarguscamerasrc` → `nvvidconv` → BGR, `appsink drop=1 max-buffers=1`), `usb`, 파일 경로를 받음. 필요하면 `jetson-io.py`로 CSI 설정
 - **조심:** `pip install ultralytics`가 GStreamer 없는 `opencv-python`을 깔아 시스템 OpenCV를 가릴 수 있음 → `check_camera.sh`가 `cv2.__file__`과 GStreamer 여부 출력
 - **검증:** 1280×720 실제 FPS ≥ 25, 파일 입력도 같은 결과, 카메라 없으면 멈추지 않고 오류로 끝남
 
-### 5. [B] pose TensorRT 변환 · 정밀도별 측정: **코드 작성(12/9), 엔진 빌드·측정 전**
+### 5. [B] pose TensorRT 변환 · 정밀도별 측정: **12/11 엔진 3종 빌드·측정 완료 (FP16 14.4 ms 최속, INT8 18.7 ms) → [results.md](docs/results.md), 메모리 재측정·`jetson_clocks` 고정 측정 전**
 - **출발:** 강의 ONNX·`trtexec` 절차, `build_engine.py`·`eval_engine.py`
 - **파일:** `scripts/build_engines.sh`, `vision/build_engine.py`, `vision/pose.py`, `vision/bench_pose.py`
 - **구현:** 엔진 실행·INT8 캘리브레이션은 torch 대신 `cuda-python`으로 GPU 메모리를 다룸(Jetson의 pip torch가 CPU 전용일 수 있음). 후처리(letterbox·decode·NMS)는 PC에서 같은 ONNX로 ultralytics 결과와 대조함(박스 차이 0.6 px 이하)
 - **변경:** FP32/FP16/INT8 엔진(INT8 캘리브레이션은 CSI로 찍은 집 안 프레임). `nvpmodel`·`jetson_clocks`로 고정 후 측정
 - **결과:** 정밀도 3종 × (평균/p95 지연, 메모리, **6의 넘어짐 검출 정확도**) 표 → 시연 정밀도 선택 (E1 우수 구간 필수)
 
-### 6. [B] 낙상 감지기 (관절 규칙, 학습 없음): **코드·합성 좌표 테스트 작성(12/9), 실측 녹화·문턱값 조정 전**
+### 6. [B] 낙상 감지기 (관절 규칙, 학습 없음): **12/11 실측 영상 24개(동작별 6개) 녹화, 마지막 자세 24/24, 넘어짐 판정 FP16 기준 넘어짐 3/6·눕기 3/6 → 문턱값 조정 전**
 - **출발:** `yolo_stream.py`(Flask 화면 `http://192.168.55.1:5000`)
 - **파일:** `vision/detector.py`, `tests/test_detector.py`, `dataset/falls/`(관절 좌표 CSV만)
 - **변경:** `open_camera("csi")` → pose 엔진 → 규칙
@@ -250,7 +250,7 @@ LED·조도 핀은 강의 `led_serial.ino`와 같게 두어 강의 코드를 그
   - `lying_s`: `lying` 지속 시간. 몇 프레임짜리 튐은 무시(N프레임 연속일 때만)
   - 문턱값은 상수로 빼 두고 실측으로 정함
   - 조각 7 입력: `CameraDetector.read()` → `{"people", "posture", "fell", "conf", "lying_s"}` (`agent/scene.py`의 `camera.read()` 형식, `fell`은 읽을 때까지 유지)
-- **검증:** 넘어짐·천천히 눕기·앉기·서기 각 10회 맞힌 수. 짧은 검증 영상에서 뽑은 관절 좌표로 규칙 pytest(원본 영상은 올리지 않음)
+- **검증:** 넘어짐·천천히 눕기·앉기·서기 각 6회 맞힌 수(12/11 실측, 계획은 10회였으나 필수 기준이 아니라 6회로 줄임). 짧은 검증 영상에서 뽑은 관절 좌표로 규칙 pytest(원본 영상은 올리지 않음)
   - 녹화: `--record dataset/falls/fall_01.csv`, 채점: `--eval "dataset/falls/*.csv"` (파일 이름 앞부분 `fall_`·`lie_`·`sit_`·`stand_`가 정답). 절차는 `docs/camera-setup.md` §5
 
 ### 7. 센서 결합 (`get_scene`) — **로직·테스트 있음, 조각 6 출력과 맞물려 확인(12/10), 한 사람만**
