@@ -14,7 +14,7 @@ mkdir -p "${MODELS}"
 
 if [ ! -f "${ONNX}" ]; then
   echo "== ONNX 내보내기 (CPU torch로 충분, 강의 YOLO 실습 §12)"
-  (cd "${MODELS}" && yolo export model=yolo11n-pose.pt format=onnx imgsz=640 simplify=True)
+  (cd "${MODELS}" && YOLO_AUTOINSTALL=False yolo export model=yolo11n-pose.pt format=onnx imgsz=640 simplify=True)
 fi
 
 if [ -z "$(ls -A "${CALIB}" 2>/dev/null)" ]; then
