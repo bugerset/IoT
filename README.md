@@ -160,11 +160,12 @@ Jetson Orin Nano 한 대에서 CSI 카메라와 허리 IMU로 어르신의 낙�
 
   - 1~4는 Wi-Fi를 끈 상태(R1 네트워크 차단)에서, 5는 MQTT 때문에 Wi-Fi를 다시 연결합니다. 폰에서 "경보 꺼줘"는 로컬 mosquitto(계정 있음)일 때만 받습니다. 공개 브로커에서는 상태 질문만 받습니다.
   - 장비 없이 같은 흐름 확인: `python3 -m pytest -q` (`tests/test_agent.py`의 실행 모드 루프 테스트가 넘어짐 → 사이렌 → 원격 해제를 가짜 장치로 돌립니다)
-- [ ] 튜닝 전후 비교, FP32/FP16/INT8 정밀도별 추론 지연시간 측정 스크립트 실행법과 기대 결과 (조각 5·11에서 작성)
+- [x] 튜닝 전후 비교, FP32/FP16/INT8 정밀도별 추론 지연시간 측정 스크립트 실행법과 기대 결과 (조각 5·11·14, 값은 `docs/results.md`)
   - pose 정밀도별 측정: `python3 -m vision.bench_pose models/yolo11n-pose_{fp32,fp16,int8}.engine --frames <영상> --clips "clips/*.mp4"` (`docs/camera-setup.md` §6). 12/11 결과는 `docs/results.md`: 합계 FP32 26.0 / FP16 14.4 / INT8 18.7 ms, 마지막 자세 24/24, 넘어짐 판정은 문턱값 조정 전(FP16 넘어짐 3/6, 천천히 눕기 3/6)
   - 튜닝 전후 함수 호출 정확도: `python3 -m llm.fc_eval` → Qwen3 0.6B 26.4% → 93.1%, FunctionGemma 27.8% → 62.5% (Colab, `docs/results.md`)
+  - Jetson GGUF 정확도·토큰/초 (§5 LLM 서버 3번): 12/12 결과 Qwen3 0.6B **Q8_0 90.3%, 56.5 토큰/초 (시연 사용)**, Q4_K_M 79.2%, 63.4 토큰/초
   - 낙상 규칙 채점: `python3 -m vision.detector --eval "dataset/falls/*.csv"` (§5)
-  - 전체 루프 지연(조각 14): `sudo nvpmodel -m 0 && sudo jetson_clocks`, `scripts/start_server.sh` 뒤 `python3 scripts/measure_loop.py` → 규칙별 "시작 → 부저 ACK"·LLM·Serial 평균/p95, BLE 간격·손실, RAM·전력(tegrastats), Wi-Fi 상태. 넘어짐 → 확인 부저 = 카메라 감지(`bench_pose`) + 정책 대기 3초 + fall_check 처리 시간. Jetson 측정 전
+  - 전체 루프 지연(조각 14): `sudo nvpmodel -m 0 && sudo jetson_clocks`, `scripts/start_server.sh` 뒤 `python3 scripts/measure_loop.py` → 규칙별 "시작 → 부저 ACK"·LLM·Serial 평균/p95, BLE 간격·손실, RAM·전력(tegrastats), Wi-Fi 상태. 넘어짐 → 확인 부저 = 카메라 감지(`bench_pose`) + 정책 대기 3초 + fall_check 처리 시간. 12/12 결과(`--fake-arduino`, Serial 제외): fall_check 처리 1340.6 ms, RAM 2,513 MB, 전력 15.5 W
 
 ## 8. 팀원 및 역할
 

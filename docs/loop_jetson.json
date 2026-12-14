@@ -1,0 +1,141 @@
+{
+ "date": "2026-12-11 17:21",
+ "wifi": "enabled",
+ "url": "http://localhost:8080",
+ "n": 20,
+ "arduino": "fake",
+ "events": {
+  "fall_check": {
+   "total_ms": {
+    "n": 20,
+    "mean": 2110.5,
+    "p95": 2185.8
+   },
+   "to_buzzer_ms": {
+    "n": 20,
+    "mean": 1340.6,
+    "p95": 1344.1
+   },
+   "llm_ms": {
+    "n": 20,
+    "mean": 2109.0,
+    "p95": 2184.3
+   },
+   "llm_requests": {
+    "n": 20,
+    "mean": 4.0,
+    "p95": 4
+   },
+   "serial_ms": {
+    "n": 20,
+    "mean": 0.0,
+    "p95": 0.0
+   },
+   "policy_fallback": 0
+  },
+  "fall_unresponsive": {
+   "total_ms": {
+    "n": 20,
+    "mean": 2433.5,
+    "p95": 2613.1
+   },
+   "to_buzzer_ms": {
+    "n": 20,
+    "mean": 1397.6,
+    "p95": 1404.8
+   },
+   "llm_ms": {
+    "n": 20,
+    "mean": 2432.0,
+    "p95": 2611.5
+   },
+   "llm_requests": {
+    "n": 20,
+    "mean": 4.0,
+    "p95": 4
+   },
+   "serial_ms": {
+    "n": 20,
+    "mean": 0.0,
+    "p95": 0.0
+   },
+   "policy_fallback": 0
+  },
+  "fall_acked": {
+   "total_ms": {
+    "n": 20,
+    "mean": 2144.9,
+    "p95": 2152.1
+   },
+   "to_buzzer_ms": {
+    "n": 20,
+    "mean": 1358.3,
+    "p95": 1364.3
+   },
+   "llm_ms": {
+    "n": 20,
+    "mean": 2143.4,
+    "p95": 2150.5
+   },
+   "llm_requests": {
+    "n": 20,
+    "mean": 4.0,
+    "p95": 4
+   },
+   "serial_ms": {
+    "n": 20,
+    "mean": 0.0,
+    "p95": 0.0
+   },
+   "policy_fallback": 0
+  },
+  "dark_noise": {
+   "total_ms": {
+    "n": 20,
+    "mean": 1394.4,
+    "p95": 1398.9
+   },
+   "to_buzzer_ms": {
+    "n": 0,
+    "mean": null,
+    "p95": null
+   },
+   "llm_ms": {
+    "n": 20,
+    "mean": 1393.3,
+    "p95": 1397.8
+   },
+   "llm_requests": {
+    "n": 20,
+    "mean": 3.0,
+    "p95": 3
+   },
+   "serial_ms": {
+    "n": 20,
+    "mean": 0.0,
+    "p95": 0.0
+   },
+   "policy_fallback": 0
+  }
+ },
+ "serial": {
+  "n": 20,
+  "mean": 0.0,
+  "p95": 0.0
+ },
+ "rule": {
+  "mean": 0.015,
+  "p95": 0.016,
+  "n": 2000
+ },
+ "tegrastats": {
+  "ram_mb": {
+   "mean": 2513,
+   "max": 2528
+  },
+  "vdd_in_mw": {
+   "mean": 15524,
+   "max": 16396
+  }
+ }
+}
